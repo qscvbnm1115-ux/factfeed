@@ -63,6 +63,7 @@ SOURCES = [
 ]
 import enrich
 import sources as more  # noqa: E402  (world media, whole-web search, forecasts, trends)
+import local
 SOURCES += more.rss(bing_web)
 TIER = {"reuters": 5.5, "ap": 5.5, "cna": 5, "xinhua": 5, "bloomberg": 5, "cls": 4.5, "stats": 5.5,
         "snopes": 5, "politifact": 5, "horizon": 5, "webzh": 4, "weben": 4, "twweb": 4.5, "labour": 5, "labouren": 5, "parl": 5, "parlen": 5, "leaders": 5, "leadersen": 5, "udn": 5, "ltn": 5, "futzh": 4.5, "futen": 4.5, "sspai": 3.5, "ithome": 4}
@@ -73,7 +74,7 @@ BIG = re.compile(r"(地震|海嘯|海啸|颱風|台风|爆炸|空襲|空袭|戰�
 
 FORECAST = re.compile(r"预测|预计|预期|展望|前景|趋势|未来|有望|或将|料将|将达|民调|看涨|看跌|forecast|outlook|predict|project(?:ed|ion)|expect|"
                       r"poll|future|by 20[3-9]\d|will ", re.I)
-WEB = ("money", "moneytw", "moneyen", "webzh", "weben", "futzh", "futen", "sweep", "twweb", "labour", "labouren", "parl", "parlen", "leaders", "leadersen", *(f"tw{n:02d}" for n in range(22)))   # cards from many publishers: show the publisher, not the query
+WEB = (*local.LANGS, "money", "moneytw", "moneyen", "webzh", "weben", "futzh", "futen", "sweep", "twweb", "labour", "labouren", "parl", "parlen", "leaders", "leadersen", *(f"tw{n:02d}" for n in range(22)))   # cards from many publishers: show the publisher, not the query
 OPINION = re.compile(
     r"(分析|評論|评论|觀點|观点|社論|社论|專欄|专栏|解讀|解读|時評|时评|快評|快评|深度|"
     r"\bopinion\b|\banalysis\b|\bcommentary\b|\bcolumn\b|\beditorial\b|breakingviews|"
@@ -84,11 +85,11 @@ NUM = re.compile(r"(?:[$¥€£]\s?)?\d[\d,.]*\s?(?:%|％|億|亿|萬|万|兆|�
                  r"bln|billion|million|mln|trillion|percent|bps|個百分點|个百分点|名|人|起|架|艘)")
 
 
-def get(url, timeout=20):
+def get(url, timeout=20, form=None):
     head = {"User-Agent": UA, "Accept": "*/*"}
     if url.startswith("https://api.github.com/") and os.environ.get("GITHUB_TOKEN"):
         head["Authorization"] = "Bearer " + os.environ["GITHUB_TOKEN"]
-    req = urllib.request.Request(url, headers=head)
+    req = urllib.request.Request(url, headers=head, data=form)
     with urllib.request.urlopen(req, timeout=timeout) as r:
         b = r.read()
     return gzip.decompress(b) if b[:2] == b"\x1f\x8b" else b
@@ -281,7 +282,7 @@ def junk(t):
 
 
 def sentences(s):
-    parts = re.split(r"(?<=[。！？!?；;])\s*|(?<![ .][A-Z][.])(?<!Mr[.])(?<!Dr[.])(?<!St[.])(?<!Mrs[.])(?<=[.])\s+(?=[A-Z\"“])", s)
+    parts = re.split(r"(?<=[。！？!?；;؟।۔])\s*|(?<![ .][A-Z][.])(?<!Mr[.])(?<!Dr[.])(?<!St[.])(?<!Mrs[.])(?<=[.])\s+(?=[A-Z\"“])", s)
     return [p.strip() for p in parts if len(p.strip()) > 8]
 
 
@@ -308,14 +309,14 @@ def outline(item):
 
 
 def translate(lines):
-    """English -> Simplified Chinese via Google Translate's public endpoint; one request per item."""
+    """Any language -> Simplified Chinese via Google Translate's public endpoint; one request per item."""
     q = "\n".join(l.replace("\n", " ") for l in lines)
-    url = ("https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t&q="
-           + urllib.parse.quote(q))
-    for attempt in range(5):
+    url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t"
+    form = ("q=" + urllib.parse.quote(q)).encode()     # in the body: Hindi or Arabic would make the address too long
+    for attempt in range(4):
         try:
             time.sleep(0.15)
-            seg = json.loads(get(url, 15))[0]
+            seg = json.loads(get(url, 15, form))[0]
             out = "".join(x[0] for x in seg if x and x[0]).split("\n")
             return [o.strip() for o in out] if len(out) == len(lines) else None
         except Exception:
@@ -370,11 +371,17 @@ def add_translations(items, langs, prune=True):
         cache = json.loads(CACHE.read_text(encoding="utf-8"))
     except Exception:
         cache = {}
-    todo = [i for i in items if langs[i["src"]] == "en"]
+    todo = [i for i in items if langs[i["src"]] != "zh"]
     todo.sort(key=lambda i: -(i.get("imp") or TIER.get(i["src"], 5)))
     lines = lambda i: [i["title"], *i["points"], *i.get("body", [])]
-    need = list(dict.fromkeys(l for i in todo for l in lines(i) if l not in cache))
-    cache.update(translate_lines(need, budget=230))
+    need, t0 = {}, time.time()
+    for i in todo:
+        for l in lines(i):
+            if l not in cache:
+                need.setdefault(langs[i["src"]], {})[l] = 1
+    for lang in sorted(need, key=lambda g: g != "en"):      # one language per request, or the automatic detection mixes them up
+        cache.update(translate_lines(list(need[lang]), budget=max(0, 230 - (time.time() - t0))))
+    need = [l for g in need.values() for l in g]
     for i in todo:
         if i["title"] in cache:
             i["title_zh"] = fix_zh(i["title"], cache[i["title"]])
@@ -689,6 +696,10 @@ def main():
     sources = [dict(id=s["id"], name=s["name"], lang=s["lang"], topic=s["topic"], n=status.get(s["id"], 0)) for s in all_sources]
     enrich.run(items, get)
     add_translations(items, {s["id"]: s["lang"] for s in all_sources})
+    items = [i for i in items if i["src"] not in local.LANGS or i.get("title_zh")]
+    for i in items:
+        if i["src"] in local.LANGS:
+            i["from_lang"] = local.LANGS[i["src"]]
     related(items)
     write_feed(items, sources)
     print(f"wrote {len(items)} items to {OUT}", file=sys.stderr)

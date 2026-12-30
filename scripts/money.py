@@ -148,20 +148,99 @@ def prices(get, now):
     return out
 
 
+# shares and funds traded around the clock as tokens backed by the real thing: minutes old, and free to read from a phone
+LIVE_FUNDS = "sp500-xstock 标普500基金 SPY|nasdaq-xstock 纳斯达克100基金 QQQ|vaneck-semiconductor-etf-bstocks-tokenized-stock 半导体基金 SMH|ishares-china-large-cap-etf-ondo-tokenized 中国大型股基金 FXI|kraneshares-star-market-50-etf-bstocks-tokenized-etf 中国科创50基金|ishares-msci-south-korea-etf-bstocks-tokenized-stock 韩国基金 EWY|ishares-core-msci-emerging-markets-etf-ondo-tokenized-etf 新兴市场基金 IEMG|ishares-core-msci-eafe-etf-ondo-tokenized-etf 欧洲日本澳洲基金 IEFA|ishares-20-year-treasury-bond-etf-ondo-tokenized-etf 美国长期国债 TLT|gold-xstock 黄金基金 GLD|ishares-silver-trust-ondo-tokenized-stock 白银基金 SLV|united-states-oil-fund-ondo-tokenized 原油基金 USO"
+LIVE_STOCKS = "nvidia-xstock 英伟达|apple-xstock 苹果|microsoft-xstock 微软|alphabet-xstock 谷歌|amazon-xstock 亚马逊|meta-xstock Meta|tesla-xstock 特斯拉|tsmc-bstocks-tokenized-stock 台积电 ADR|broadcom-bstocks-tokenized-stock 博通|micron-technology-ondo-tokenized-stock 美光|amd-xstock AMD|intel-tokenized-bstocks 英特尔|palantir-xstock Palantir|netflix-xstock 奈飞|berkshire-hathaway-xstock 伯克希尔 B|alibaba-bstocks-tokenized-stock 阿里巴巴 ADR|coinbase-xstock Coinbase|robinhood-xstock Robinhood|microstrategy-xstock Strategy（囤比特币）|gamestop-xstock 游戏驿站 GME"
+METALS = "pax-gold 黄金 1盎司（PAXG）|tether-gold 黄金 1盎司（XAUT）|kinesis-silver 白银 1盎司（KAG）"
+CG = "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&sparkline=true&price_change_percentage=24h&per_page=100&"
+
+
 def coins(get, now):
-    api = "https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&sparkline=true&price_change_percentage=24h&"
-    row = lambda c, name=None: [name or (c['name'] if c['name'].upper() == c['symbol'].upper() else f"{c['name']} {c['symbol'].upper()}"), "$" + num(c["current_price"]), round(c.get("price_change_percentage_24h") or 0, 2), [float(f"{x:.5g}") for x in ((c.get("sparkline_in_7d") or {}).get("price") or [])[::8]]]
-    top = [c for c in json.loads(get(api + "order=market_cap_desc&per_page=60", 25)) if c["current_price"] and c["symbol"].lower() not in STABLE and not re.search(r"usd|wrapped|staked|gold|heloc", c["name"], re.I)][:20]
+    row = lambda c, name=None: [name or (c["name"] if c["name"].upper() == c["symbol"].upper() else f"{c['name']} {c['symbol'].upper()}"), "$" + num(c["current_price"]), round(c.get("price_change_percentage_24h") or 0, 2), [float(f"{x:.5g}") for x in ((c.get("sparkline_in_7d") or {}).get("price") or [])[::8]]]
     out = []
-    c = board("加密货币：" + "，".join(f"{r['name']} ${num(r['current_price'])}" for r in top[:2]), [row(c) for c in top], "https://www.coingecko.com/", now, 7.4, note="加密货币波动很大，可能亏光。" + NOTE)
-    out.append({**c, "name": "加密货币", "span": "最近七天"})
-    time.sleep(3)
-    metal = {c["id"]: c for c in json.loads(get(api + "ids=pax-gold,tether-gold,kinesis-silver", 25))}
-    rows = [row(metal[k], n) for k, n in (("pax-gold", "黄金 1盎司（PAXG）"), ("tether-gold", "黄金 1盎司（XAUT）"), ("kinesis-silver", "白银 1盎司（KAG）")) if k in metal]
-    if rows:
-        c = board(f"黄金现在大约 {rows[0][1]} 一盎司", rows, "https://www.coingecko.com/en/coins/pax-gold", now, 7.4, lead=["这是由实物金银支撑的代币的市价，很接近国际现货价，但不完全一样。"])
-        out.append({**c, "name": "黄金白银", "span": "最近七天"})
+
+    def ask(q):
+        for wait in (0, 20, 45):
+            time.sleep(wait)
+            try:
+                return json.loads(get(CG + q, 25))
+            except Exception as e:
+                print(f"  coingecko: {str(e)[:60]}", file=sys.stderr)
+        return []
+    top = [c for c in ask("order=market_cap_desc") if c["current_price"] and c["symbol"].lower() not in STABLE and not re.search(r"usd|wrapped|staked|gold|heloc", c["name"], re.I)][:20]
+    if top:
+        c = board("加密货币：" + "，".join(f"{r['name']} ${num(r['current_price'])}" for r in top[:2]), [row(c) for c in top], "https://www.coingecko.com/", now, 7.4, note="加密货币波动很大，可能亏光。" + NOTE)
+        out.append({**c, "name": "加密货币", "span": "最近七天", "live": [r["id"] for r in top]})
+    time.sleep(2)
+    split = lambda l: [x.split(" ", 1) for x in l.split("|")]
+    got = {c["id"]: c for c in ask("ids=" + ",".join(x[0] for l in (LIVE_FUNDS, LIVE_STOCKS, METALS) for x in split(l)))}
+    fresh = lambda c: c and c.get("current_price") and (now - datetime.fromisoformat(c["last_updated"].replace("Z", "+00:00"))).total_seconds() < 6 * 3600
+    how = "这些是有真实股票或基金做抵押、24 小时交易的代币，价格紧跟真实市价，但会有小差距，美股休市时差距可能变大。右边是 24 小时涨跌。"
+    for title, spec, imp, lead, url in (("全球市场现在的价格", LIVE_FUNDS, 8.2, how, "https://www.coingecko.com/en/categories/tokenized-exchange-traded-funds-etfs"),
+                                        ("美股大公司现在的价格", LIVE_STOCKS, 8.0, how, "https://www.coingecko.com/en/categories/tokenized-stock"),
+                                        ("黄金和白银现在的价格", METALS, 7.6, "这是由实物金银支撑的代币市价，很接近国际现货价，但不完全一样。右边是 24 小时涨跌。", "https://www.coingecko.com/en/coins/pax-gold")):
+        ok = [(k, n) for k, n in split(spec) if fresh(got.get(k))]
+        if ok:
+            rows = [row(got[k], n) for k, n in ok]
+            c = board(f"{title}：" + "，".join(f"{r[0]} {r[1]}" for r in rows[:2]), rows, url, now, imp, lead=[lead])
+            out.append({**c, "name": title, "span": "最近七天", "live": [k for k, _ in ok]})
     return out
+
+
+MIS = "tse_t00 台股大盘|otc_o00 柜买指数|tse_2330 台积电|tse_2317 鸿海|tse_2454 联发科|tse_2308 台达电|tse_2382 广达|tse_3711 日月光|tse_2303 联电|tse_2881 富邦金|tse_2882 国泰金|tse_2891 中信金|tse_2412 中华电|tse_1303 南亚|tse_1301 台塑|tse_2002 中钢|tse_2603 长荣|tse_2609 阳明|tse_3231 纬创|tse_2357 华硕|tse_0050 元大台湾50|tse_0056 元大高股息|tse_00878 国泰永续高股息|tse_00919 群益台湾精选高息"
+
+
+def taiwan(get, now):
+    """Prices as they stand during Taiwan's trading day; its server often needs a second knock."""
+    spec = [x.split(" ", 1) for x in MIS.split("|")]
+    u = "https://mis.twse.com.tw/stock/api/getStockInfo.jsp?json=1&delay=0&ex_ch=" + urllib.parse.quote("|".join(k + ".tw" for k, _ in spec))
+    for k in range(6):
+        try:
+            got = {f"{r['ex']}_{r['c']}": r for r in json.loads(get(u, 20))["msgArray"]}
+            break
+        except Exception as e:
+            print(f"  taiwan intraday: {str(e)[:60]}", file=sys.stderr)
+            time.sleep(4)
+    else:
+        return []
+    rows, stamp = [], 0
+    for k, n in spec:
+        r = got.get(k) or {}
+        try:
+            y = float(r["y"])
+            p = next(float(v) for v in (r.get("z"), r.get("pz"), (r.get("b") or "").split("_")[0]) if v and v != "-" and float(v))
+        except (KeyError, ValueError, StopIteration):
+            continue
+        rows.append([n + ("" if k[4] in "to" else " " + r["c"]), num(p), round((p / y - 1) * 100, 2), []])
+        stamp = max(stamp, int(r.get("tlong") or 0) // 1000)
+    if len(rows) < 3:
+        return []
+    t = datetime.fromtimestamp(stamp, timezone(timedelta(hours=8)))
+    c = board(f"台股{'盘中' if (now - t).total_seconds() < 1500 else '最新收盘'}：大盘 {rows[0][1]}，{'涨' if rows[0][2] >= 0 else '跌'} {abs(rows[0][2]):.2f}%", rows, "https://mis.twse.com.tw/stock/index", now, 8.2)
+    return [{**c, "pub": "台湾证券交易所", "name": "台股盘中", "when": f"{t:%m-%d %H:%M} 报价", "prov": "一手"}]
+
+
+BOARDS_SAVED = Path(__file__).resolve().parent.parent / "data" / "boards.json"
+
+
+def market(get, now):
+    """All price tables; one whose source is down this time is shown from the last good run, with its own time on it."""
+    def run(f):
+        try:
+            return f(get, now)
+        except Exception as e:
+            print(f"  skip {f.__name__}: {type(e).__name__} {str(e)[:80]}", file=sys.stderr)
+            return []
+    with ThreadPoolExecutor(3) as ex:
+        new = {c.get("name") or c["title"]: c for r in ex.map(run, (prices, coins, taiwan)) for c in r}
+    try:
+        old = json.loads(BOARDS_SAVED.read_text(encoding="utf-8"))
+    except Exception:
+        old = {}
+    out = {k: c for k, c in old.items() if now.timestamp() - c["t"] < 20 * 3600} | new
+    BOARDS_SAVED.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"[market] {len(new)} fresh tables: {', '.join(new)}", file=sys.stderr)
+    return list(out.values())
 
 
 TWSE_SAVED = Path(__file__).resolve().parent.parent / "data" / "twse.json"

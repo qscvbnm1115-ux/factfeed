@@ -33,13 +33,14 @@ jobs:
             data/articles.json
             data/pool.json
             data/twse.json
+            data/boards.json
           key: data-v2-${{ github.run_id }}
           restore-keys: data-v2-
       - name: Fetch feeds
         run: python scripts/fetch.py
         env:
           GITHUB_TOKEN: ${{ github.token }}   # only raises the GitHub search rate limit
-        timeout-minutes: 18
+        timeout-minutes: 20
       - name: Collect the files the app needs
         run: |
           mkdir _site
@@ -52,3 +53,23 @@ jobs:
           path: _site
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  # GitHub's timer can stay silent for hours. If it has, each finished update starts the next one itself;
+  # once the timer works again this steps aside. To stop updates: Actions -> Update news and deploy -> "..." -> Disable workflow.
+  next:
+    needs: build
+    if: ${{ always() && github.event_name != 'schedule' && needs.build.result != 'skipped' && needs.build.result != 'cancelled' }}
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+        run: |
+          sleep 300
+          since=$(date -u -d '40 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
+          timer=$(gh run list -R "$REPO" --workflow update.yml --event schedule --limit 5 --json createdAt --jq "[.[] | select(.createdAt > \"$since\")] | length")
+          waiting=$(gh run list -R "$REPO" --workflow update.yml --limit 10 --json status --jq '[.[] | select(.status == "queued" or .status == "pending")] | length')
+          echo "timer runs lately: $timer, already waiting: $waiting"
+          if [ "$timer" = "0" ] && [ "$waiting" = "0" ]; then gh workflow run update.yml -R "$REPO"; fi

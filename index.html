@@ -35,7 +35,7 @@ button:focus-visible,a:focus-visible,input:focus-visible{outline:3px solid #ffb0
 .hero>div,.hero>h2{position:relative;z-index:1}
 .hero .glyph{position:absolute;z-index:0;right:-.08em;top:-.2em;font-size:min(78vw,430px);line-height:1;font-weight:900;color:#fff;opacity:.13;pointer-events:none}
 .tag{display:flex;flex-wrap:wrap;gap:6px 8px;align-items:center;font-size:14px;font-weight:700;margin-bottom:10px}
-.tag b{background:#fff;color:#111;border-radius:5px;padding:1px 8px}.tag .hot{background:#ffd60a}
+.tag b{background:#fff;color:#111;border-radius:5px;padding:1px 8px}.tag .hot{background:#ffd60a}.tag .far{background:#7cf5c0}
 h2{margin:0;font-size:clamp(24px,6.9vw,36px);line-height:1.24;font-weight:800;text-wrap:pretty;overflow-wrap:anywhere}
 .hero.pic h2{text-shadow:0 1px 14px rgba(0,0,0,.5)}
 .in{padding:14px 20px 0}
@@ -54,6 +54,8 @@ h2{margin:0;font-size:clamp(24px,6.9vw,36px);line-height:1.24;font-weight:800;te
 .board td:nth-child(2){width:66px}.board td:nth-child(3){text-align:right;white-space:nowrap;padding-left:8px}.board td:last-child{text-align:right;font-weight:800;white-space:nowrap;padding-left:10px;width:78px}
 .board svg{display:block;width:62px;height:24px;fill:none;stroke-width:1.8;stroke-linejoin:round}
 .up{color:light-dark(#c81e1e,#ff7b72);stroke:currentColor}.down{color:light-dark(#0a7a43,#4fd48a);stroke:currentColor}.board td.up,.board td.down{stroke:none}
+.livenow{font-size:14px;font-weight:700;color:light-dark(#0a7a43,#4fd48a);margin:0 0 8px!important}.livenow::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:currentColor;margin-right:7px}
+.board .flash{animation:flash .9s}@keyframes flash{0%{background:#ffd60a;color:#111}100%{background:transparent}}
 .nums{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0 16px;padding:12px 0;border-block:1px solid var(--line)}
 .nums span{font-size:24px;font-weight:800;line-height:1.2;color:var(--k);font-variant-numeric:tabular-nums}
 .odds{margin:0 0 14px}.odds div{margin:0 0 10px}.odds span{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:16px;line-height:1.4}
@@ -133,10 +135,10 @@ nav .on{color:#e11d48}nav .spin svg{animation:spin 1s linear infinite}@keyframes
 <script>
 {
 const T=i=>i.title_zh||i.title,P=i=>i.points_zh&&i.points_zh.length?i.points_zh:i.points||[];
-const PAST=["历史","知识","研究","原典","好书","项目"],FUTURE=["预测","日程"];
+const PAST=["历史","知识","研究","原典","好书","项目","破误解"],FUTURE=["预测","日程"];
 const TIPS=[["一手来源，不等于全部真相。","官方原文能证明「官方这么说过」。想知道事情真的怎样，再看别家怎么报。"],["先找五件事：谁、何时、在哪、做了什么、多少。","少了其中两样，就先别急着相信。"],
  ["热榜只代表很多人在搜。","它告诉你大家在看什么，不告诉你什么是真的。"],["概率不是预言。","市场说 70%，意思是十次里大约有三次不会发生。"],["同一件事，换一家再看一遍。","卡片下面的「别家怎么说」，就是为这个准备的。"]];
-const LOOK={世界:"#1d3fbb",台湾:"#006f5f",罢工与诉求:"#c4240f",议会与领导人:"#5a2a83",预测:"#5b33c9",日程:"#20408f",知识:"#0a628f",历史:"#7d4a12",原典:"#6d3b1b",好书:"#2d6328",研究:"#006570",热议:"#c2400a",观点:"#a31f63",项目:"#30363d",钱:"#8a1538",行情:"#8a1538",核查:"#8a5a00"};
+const LOOK={世界:"#1d3fbb",台湾:"#006f5f",罢工与诉求:"#c4240f",议会与领导人:"#5a2a83",预测:"#5b33c9",日程:"#20408f",知识:"#0a628f",历史:"#7d4a12",原典:"#6d3b1b",好书:"#2d6328",研究:"#006570",热议:"#c2400a",观点:"#a31f63",项目:"#30363d",当地声音:"#0b5d3b",破误解:"#7a1fa2",钱:"#8a1538",行情:"#8a1538",核查:"#8a5a00"};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
@@ -180,11 +182,20 @@ function rank(items){
 // one stream: news leads, with the past and the future woven between
 function shuffle(items,wild){return items.map(i=>[i,(i.imp||5)+Math.random()*wild]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
 const GROUP={};[["tw","cna ltn udn pts newtalk twweb"],["mov","labour labouren labornotes pdispatch"],["gov","parl parlen leaders leadersen europarl gov wh"],["money","money moneytw moneyen mkt twco cls bloomberg fed boe sec"]].forEach(([g,l])=>l.split(" ").forEach(x=>GROUP[x]=g));
-const NEWSBEAT=["world","money","tw","mov","money","world","gov","tw","money","world","mov","tw","money","gov"];   // Taiwan, movements and governments come round again and again
+const NEWSBEAT=["world","money","tw","loc","mov","money","world","gov","tw","loc","money","world","mov","tw","loc","money","gov"];   // Taiwan, movements and governments come round again and again
 function groups(items,order,beat,key){   // rank inside each group, then deal the groups out in a fixed rhythm
  const g={},out=[];items.forEach(i=>(g[key(i)]=g[key(i)]||[]).push(i));for(const k in g)g[k]=order(g[k]);
  let k=0;const ks=beat||Object.keys(g).sort(()=>Math.random()-.5);
  while(ks.some(x=>(g[x]||[]).length)){const q=g[ks[k++%ks.length]];if(q&&q.length)out.push(q.shift())}
+ return out}
+// 圈外: what this reader has met least. Reads are counted per source and per kind; every seventh card comes from the bottom of that list,
+// whatever the likes say, so the feed keeps widening instead of closing in.
+function outside(items){
+ const n={},src=id=>id.replace(/-[0-9a-f]{10}$/,""),t=Date.now()/1000;for(const id in st.read){const s=/^w\d+$/.test(id)?"wiki":/^m[0-9a-f]{10}$/.test(id)?"myth":src(id);n[s]=(n[s]||0)+1}
+ const by={};for(const i of items){if(st.read[i.id]||!(i.src.startsWith("lo-")||PAST.includes(i.kind)||/^(bbcaf|bbcin|maverick|pk|globalvoices|premium)/.test(i.src))||size0(i)<120||(i.t&&t-i.t>6*86400&&!PAST.includes(i.kind)))continue;
+  (by[i.src]=by[i.src]||[]).push(i)}
+ for(const k in by)by[k].sort((a,b)=>rich(b)-rich(a)+Math.random()*2-1);const out=[];   // least-read source first; taking a card counts as a read, so it keeps moving around
+ while(out.length<90){const k=Object.keys(by).filter(k=>by[k].length).sort((a,b)=>(n[a]||0)-(n[b]||0)||Math.random()-.5)[0];if(!k)break;out.push(by[k].shift());n[k]=(n[k]||0)+1}
  return out}
 function weave(items){
  const now=[],past=[],fut=[];items.forEach(i=>(PAST.includes(i.kind)?past:FUTURE.includes(i.kind)?fut:now).push(i));
@@ -192,9 +203,10 @@ function weave(items){
  const lead=now.filter(i=>(i.imp||0)>=7.6&&size0(i)>=140&&!st.read[i.id]&&t-(i.t||0)<129600).sort((a,b)=>rich(b)-rich(a)).filter(i=>!i.hot||(per[i.hot]=(per[i.hot]||0)+1)<=1).filter(i=>(per["g"+groupOf(i)]=(per["g"+groupOf(i)]||0)+1)<=2).slice(0,8);
  const L=new Set(lead),N=lead.concat(groups(now.filter(i=>!L.has(i)),rank,NEWSBEAT,groupOf)),
   P=groups(fresh(past),a=>shuffle(a,4),null,i=>i.src),F=groups(fresh(fut),a=>shuffle(a,3),null,i=>i.src);
+ const O=st.only.length?[]:outside(items),far=new Set(O);O.forEach(i=>i.far=1);for(const a of [N,P,F])for(let k=a.length;k--;)if(far.has(a[k]))a.splice(k,1);
  const B=N.filter(i=>i.kind==="行情"&&!st.read[i.id]).sort((a,b)=>b.imp-a.imp),isB=new Set(B),M=N.filter(i=>!isB.has(i));   // price tables come early and at a steady pace
  const out=[],beat=[M,M,P,M,M,M,F,M,M,P,M,M];let k=0;
- while(M.length||P.length||F.length||B.length){if(B.length&&out.length%11===4){out.push(B.shift());continue}const q=beat[k++%beat.length];if(q.length)out.push(q.shift());else if(!M.length&&!P.length&&!F.length)out.push(B.shift())}
+ while(M.length||P.length||F.length||B.length||O.length){if(O.length&&out.length%7===5){out.push(O.shift());continue}if(B.length&&out.length%11===4){out.push(B.shift());continue}const q=beat[k++%beat.length];if(q.length)out.push(q.shift());else if(!M.length&&!P.length&&!F.length)out.push((B.length?B:O).shift())}
  return out}
 function pick(){
  let it=data.items.concat(lib);
@@ -211,8 +223,8 @@ let byId=new Map(),wikiBy=new Map();
 function reindex(){byId=new Map(data.items.concat(lib).map(i=>[i.id,i]));wikiBy=new Map(lib.filter(i=>i.src==="wiki").map(i=>[i.title.replace(/ ?\(.*/,""),i]))}
 // stories about money that came in through the general feeds count as money too
 const MONEY=/股市|股价|股票|A股|港股|美股|台股|基金|债券|国债|央行|降息|加息|升息|通胀|通膨|汇率|匯率|金价|金價|油价|油價|比特币|比特幣|加密货币|财报|財報|营收|營收|净利|IPO|上市|期货|期貨|房价|房價|房贷|房貸|关税|關稅|投资人|投資人|並購|收购|市值|融资/;
-const groupOf=i=>GROUP[i.src]||(/^tw\d\d$/.test(i.src)?"tw":["world",undefined].includes(GROUP[i.src])&&MONEY.test(T(i))?"money":"world");
-function look(i){const k=i.kind||"新闻";return k==="新闻"?{world:"世界",tw:"台湾",mov:"罢工与诉求",gov:"议会与领导人",money:"钱"}[groupOf(i)]:k}
+const groupOf=i=>GROUP[i.src]||(i.src.startsWith("lo-")?"loc":0)||(/^tw\d\d$/.test(i.src)?"tw":["world",undefined].includes(GROUP[i.src])&&MONEY.test(T(i))?"money":"world");
+function look(i){const k=i.kind||"新闻";return k==="新闻"?{world:"世界",tw:"台湾",mov:"罢工与诉求",gov:"议会与领导人",money:"钱",loc:"当地声音"}[groupOf(i)]:k}
 // background: the encyclopedia entry for the longest name in the headline
 function background(i){
  if(i.src==="wiki"||i.src==="text"||i.src==="book")return null;const t=norm(T(i));let best=null;
@@ -244,9 +256,10 @@ function card(i,n){
  if(rel.length<3){const pool=list.slice(n+20,n+400).filter(x=>x.kind===i.kind&&x.id!==i.id&&!rel.includes(x));rel.push(...pool.slice(0,3-rel.length))}
  return `<section class="card" style="--c:${c};--k:light-dark(${c},color-mix(in srgb,${c} 45%,#fff))" data-i="${n}" data-id="${esc(i.id)}">
  <div class="hero ${i.img?"pic":""}">${i.img?pics(i):""}<div class="glyph" aria-hidden="true" ${i.img?"hidden":""}>${esc(k[0])}</div>
-  <div class="tag"><b>${esc(k)}</b>${(i.imp||0)>=8.4?'<b class="hot">重要</b>':""}<span>${esc(nameOf(i))}</span>${i.when||i.t?`<span>${esc(i.when||ago(i.t))}</span>`:""}</div>
+  <div class="tag"><b>${esc(k)}</b>${i.far?'<b class="far">圈外</b>':(i.imp||0)>=8.4?'<b class="hot">重要</b>':""}<span>${esc(nameOf(i))}</span>${i.when||i.t?`<span>${esc(i.when||ago(i.t))}</span>`:""}</div>
   <h2>${esc(T(i))}</h2></div>
  <div class="in">
+  ${i.far?`<p class="note">你很少看到的地方：${esc(srcOf(i.src).name||nameOf(i))}${i.from_lang?`，原文是${esc(i.from_lang)}`:""}。</p>`:""}
   <p class="by">${pv?`<span class="${pv[0]}">${pv[1]}</span>`:""}${also.length?`　<b>另有 ${also.length} 家在报：</b>${esc(also.slice(0,3).join("、"))}`:""}<span class="len"></span></p>
   <div class="txt ${i.board?"":"clip"} ${k==="原典"?"classic":""}">${words(i)}</div><button class="morebtn" data-act="more" hidden></button>
   ${(i.nums||[]).length>1?`<div class="nums">${i.nums.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
@@ -264,7 +277,7 @@ const pv=el=>el.querySelector(".by").textContent.trim()?"　":"";
 function fill(el,i){long(i).then(l=>{
  if(l.b||l.links){el.querySelector(".txt").innerHTML=words(i)}
  el.querySelector(".late").innerHTML=(l.ai?`<details><summary>AI 解读（观点，不全是事实）</summary>${Object.entries(l.ai).map(([k,v])=>`<p><b>${esc(k)}</b>${esc(v)}</p>`).join("")}</details>`:"")+
-  (l.o||i.title_zh?`<details><summary>对照英文原句（中文是机器翻译）</summary><p>${esc(i.title)}</p>${(l.o||i.points||[]).slice(0,6).map(p=>`<p>${esc(p)}</p>`).join("")}</details>`:"");
+  (l.o||i.title_zh?`<details><summary>对照${i.from_lang||"英文"}原句（中文是机器翻译）</summary><p>${esc(i.title)}</p>${(l.o||i.points||[]).slice(0,6).map(p=>`<p>${esc(p)}</p>`).join("")}</details>`:"");
  const n=el.querySelector(".txt").textContent.length;el.querySelector(".len").textContent=n>150?`${pv(el)}${n} 字，约 ${Math.max(1,Math.round(n/420))} 分钟`:"";fit(el)})}
 
 let shown=0,wildDone=false,wildBusy=false,wildMiss=0;const BATCH=14;
@@ -302,10 +315,26 @@ function leave(){if(!cur||!cur.dataset.id)return;const sec=(Date.now()-since)/10
   if(!st.read[i.id]){st.read[i.id]=Math.floor(Date.now()/1000);st.todayRead=(st.todayRead||0)+1;st.total=(st.total||0)+1;
    if(st.todayRead===5&&st.last!==today()){st.streak=(st.streak||0)+1;st.last=today();toast(`连续第 ${st.streak} 天`)}}}
  save();updateHud()}
-function enter(el){if(cur===el)return;leave();cur=el;since=Date.now();fit(el);const n=+el.dataset.i;if(n>shown-7)more(shown+BATCH);if(talking)speak()}
+function enter(el){if(cur===el)return;leave();cur=el;since=Date.now();fit(el);live(el);const n=+el.dataset.i;if(n>shown-7)more(shown+BATCH);if(talking)speak()}
 setInterval(()=>{if(document.visibilityState==="visible"){rollDay();st.secs=(st.secs||0)+5;if(st.secs%30===0)save();updateHud()}},5000);
 document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")leave();else since=Date.now()});
 function updateHud(){$("#bar").style.width=Math.min(100,(st.words||0)/50)+"%";$("#words").textContent=st.words?(st.words>9999?(st.words/1e4).toFixed(1)+" 万字":st.words+" 字"):"我的"}
+// prices that move while you look: read straight from the exchanges' public data, only for the card on screen
+const BN={bitcoin:"BTC",ethereum:"ETH",solana:"SOL",ripple:"XRP",binancecoin:"BNB",dogecoin:"DOGE",cardano:"ADA",tron:"TRX",chainlink:"LINK",litecoin:"LTC","pax-gold":"PAXG"};
+const money$=v=>"$"+(v>=1e4?Math.round(v).toLocaleString("en-US"):v>=1?v.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):+v.toPrecision(4));
+let liveT=[];
+function tick(el,i,got,at){
+ const rows=el.querySelectorAll(".board tr");i.live.forEach((id,k)=>{const g=got[id];if(!g||!rows[k])return;const r=i.board[k],p=money$(g[0]),c=+g[1].toFixed(2),td=rows[k].children;
+  if(p!==r[1]){td[2].classList.remove("flash");void td[2].offsetWidth;td[2].classList.add("flash")}r[1]=p;r[2]=c;td[2].textContent=p;td[3].textContent=(c>0?"+":"")+c.toFixed(2)+"%";td[3].className=c>0?"up":c<0?"down":""});
+ el.querySelector("h2").textContent=i.name+"："+i.board.slice(0,2).map(r=>r[0]+" "+r[1]).join("，");
+ let s=el.querySelector(".livenow");if(!s){s=document.createElement("p");s.className="livenow";el.querySelector(".txt").prepend(s)}s.textContent="即时价格 "+new Date(at).toLocaleTimeString("zh-CN",{hour12:false})}
+function live(el){
+ liveT.forEach(clearInterval);liveT=[];const i=el&&el.dataset.id&&list[+el.dataset.i];if(!i||!i.live||st.saved[i.id]&&!byId.has(i.id))return;
+ const on=()=>cur===el&&document.visibilityState==="visible",bn=i.live.filter(x=>BN[x]);
+ const slow=()=>on()&&fetch("https://api.coingecko.com/api/v3/simple/price?vs_currencies=usd&include_24hr_change=true&ids="+i.live.join(",")).then(r=>r.ok?r.json():{}).then(j=>{const g={};for(const k in j)if(!bn.includes(k)||!el.dataset.bn)g[k]=[j[k].usd,j[k].usd_24h_change||0];if(Object.keys(g).length&&cur===el)tick(el,i,g,Date.now())}).catch(()=>{});
+ const fast=()=>on()&&fetch("https://data-api.binance.vision/api/v3/ticker/24hr?symbols="+encodeURIComponent(JSON.stringify(bn.map(x=>BN[x]+"USDT")))).then(r=>r.ok?r.json():[]).then(j=>{const g={};j.forEach(x=>{const id=bn.find(b=>BN[b]+"USDT"===x.symbol);if(id)g[id]=[+x.lastPrice,+x.priceChangePercent]});if(j.length&&cur===el){el.dataset.bn=1;tick(el,i,g,Date.now())}}).catch(()=>{});
+ if(bn.length){fast();liveT.push(setInterval(fast,3000))}
+ if(bn.length<i.live.length){slow();liveT.push(setInterval(slow,45000))}}
 function next(d=1){const f=$("#feed"),cs=[...f.children];let k=cs.findIndex(c=>c.getBoundingClientRect().bottom>f.clientHeight*.45);const t=cs[k+d];if(t)t.scrollIntoView({behavior:"smooth"})}
 
 // 听: reads the card aloud with the phone's own voice, then moves on
@@ -317,7 +346,7 @@ function speak(){
 function listen(on){talking=on;$("#listen").classList.toggle("on",on);$("#listen span").textContent=on?"停":"听";if(on){if(!synth){toast("这个浏览器不能朗读");return listen(false)}toast("开始念，念完自动下一条");speak()}else if(synth)synth.cancel()}
 
 function openSheet(id){
- if(id==="outline"){$("#olq").value="";$("#hotq").innerHTML=["股市","台股","美股","黄金","比特币","房价","骗局","财报","台湾","罢工","游行","川普","习近平","议会","赖清德","俄罗斯","古巴","人工智能","诈骗","地震","考古","宇宙","恐龙","史记","未证实"].concat(data.sources.filter(s=>/^tw\d/.test(s.id)&&s.n).map(s=>s.name)).map(q=>`<button data-q="${q}">${q}</button>`).join("");outline("")}
+ if(id==="outline"){$("#olq").value="";$("#hotq").innerHTML=["股市","台股","美股","黄金","比特币","房价","骗局","财报","台湾","罢工","游行","川普","习近平","议会","赖清德","俄罗斯","古巴","人工智能","诈骗","地震","考古","宇宙","恐龙","史记","未证实","当地声音","破误解"].concat(data.sources.filter(s=>/^tw\d/.test(s.id)&&s.n).map(s=>s.name)).map(q=>`<button data-q="${q}">${q}</button>`).join("");outline("")}
  if(id==="me"){leave();
   $("#stats").innerHTML=[[(st.words||0).toLocaleString(),"今天读的字"],[Math.floor((st.secs||0)/60),"今天分钟"],[st.todayRead||0,"今天条数"],[(st.allWords||0).toLocaleString(),"累计字数"],[st.streak||0,"连续天数"],[st.total||0,"累计条数"]].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join("");
   $("#size").innerHTML=["小","中","大","特大"].map((x,n)=>`<button data-size="${n}" aria-pressed="${n===(st.size??1)}">${x}</button>`).join("");

@@ -4,7 +4,7 @@
 Run by hand or occasionally; the live app also pulls random Wikipedia articles in the browser, so it never runs dry.
 Wikipedia is asked for one page at a time and its Retry-After is honoured.
 """
-import json, re, sys, time, urllib.error, urllib.parse, urllib.request
+import hashlib, json, re, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
 import enrich, fetch, money
 OUT = Path(__file__).resolve().parent.parent / "data" / "library.json"
@@ -201,6 +201,34 @@ def classics(save, known, per=12):
     print(f"classics: library {n}", file=sys.stderr, flush=True)
 
 
+MYTHS = ["List of common misconceptions about arts and culture", "List of common misconceptions about history", "List of common misconceptions about language learning",
+         "List of common misconceptions about science, technology, and mathematics", "List of common misconceptions about the Middle Ages"]
+
+
+def myths(save):
+    """What nearly everyone believes and is wrong: one card per entry of Wikipedia's sourced lists, each phrased as the correction."""
+    new = []
+    for page in MYTHS:
+        r = wiki("en.wikipedia.org", titles=page, redirects=1, prop="extracts", explaintext=1)
+        sec = ""
+        for l in (r["query"]["pages"][0].get("extract") or "").split("\n"):
+            l = re.sub(r"\s+", " ", re.sub(r"\[[^\]]{1,12}\]", "", l)).strip()
+            if h := re.fullmatch(r"=+ (.+?) =+", l):
+                sec = h[1]
+                if sec in ("See also", "References", "Notes", "Further reading", "External links", "Citations", "Sources", "Bibliography", "Explanatory notes"):
+                    break
+            elif sec and 70 < len(l) < 2200:
+                ss = [x.strip() for x in re.split(r"(?<![ .][A-Z][.])(?<![DMS]r[.])(?<!St[.])(?<=[.!?])\s+(?=[A-Z\"“])", l) if x.strip()]
+                new.append(dict(id="m" + hashlib.sha1(l[:80].encode()).hexdigest()[:10], src="myth", kind="破误解", title=ss[0][:260], points=ss[1:][:12] or ss, when=sec,
+                                link="https://en.wikipedia.org/wiki/" + urllib.parse.quote(page.replace(" ", "_")) + "#" + urllib.parse.quote(sec.replace(" ", "_")), imp=7,
+                                note="整理自维基百科的「常见误解」清单，每条在原页面都有出处。"))
+    zh = fetch.translate_lines(list(dict.fromkeys(x for c in new for x in [c["title"], c["when"], *c["points"]])))
+    new = [c for c in new if c["title"] in zh]
+    for c in new:
+        c["title_zh"], c["points_zh"], c["when"] = zh[c["title"]], [zh.get(p, p) for p in c["points"]], zh.get(c["when"], c["when"])
+    print(f"myths: {len(new)} cards, library {save(new)}", file=sys.stderr, flush=True)
+
+
 def longer(got, save_all):
     """Refresh short wiki cards in place with the full introduction and a picture."""
     ids = [i["id"][1:] for i in got.values() if i["src"] == "wiki" and "img" not in i and not i.get("full")]
@@ -245,6 +273,11 @@ def main():
         texts(save)
     if "core" in parts:
         linked("Wikipedia:基礎條目", 7, 2000, save)
+    if "myths" in parts:
+        myths(save)
+    if "minds" in parts:      # how thinking goes wrong, and questions nobody has answered
+        for p in ("认知偏误列表", "悖論列表", "谬误列表", "未解決的物理學問題", "思想实验"):
+            linked(p, 6.5, 260, save)
     if "money" in parts:
         have = {i["title"] for i in got.values()}
         want = [w for w in money.WIKI if w not in have]

@@ -8,7 +8,7 @@ import json, random, re, sys, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-import money
+import local, money
 
 F = [  # id, name, lang, topic, url, hours kept, kind
     ("bbc", "BBC", "en", "全球", "https://feeds.bbci.co.uk/news/world/rss.xml", 72, "新闻"),
@@ -141,7 +141,7 @@ FUTURE_EN = ("2027 forecast", "stock market outlook 2027", "recession forecast",
 def rss(bing_url, now=None):
     """bing_url(words, lang) builds a whole-web Bing News feed URL."""
     out = [dict(id=i, name=n, lang=l, topic=t, feeds=u.split(), hours=h, kind=k, cap=CAPS.get(i, 25)) for i, n, l, t, u, h, k in F]
-    out += money.rss(bing_url)
+    out += money.rss(bing_url) + local.rss()
     out += [
         dict(id="twweb", name="台湾全网", lang="zh", topic="台湾", kind="新闻", hours=96, cap=350, feeds=[bing_url(w, "tw") for w in TW]),
         # one source per county, so a small county is never crowded out by Taipei
@@ -172,6 +172,7 @@ API_SOURCES = [
     dict(id="quake", name="USGS 地震", lang="en", topic="地球"), dict(id="hot", name="热榜", lang="zh", topic="大家在聊"),
     dict(id="masto", name="Mastodon 热文", lang="en", topic="社交热传"), dict(id="bsky", name="Bluesky 热议", lang="en", topic="社交热议"),
     dict(id="github", name="GitHub", lang="en", topic="开源项目"), dict(id="gov", name="中国政府网", lang="zh", topic="政策原文"),
+    dict(id="myth", name="大家都以为", lang="en", topic="常见误解"),
     dict(id="mkt", name="行情", lang="zh", topic="价格"), dict(id="twco", name="台湾上市公司公告", lang="zh", topic="第一手公告"),
     dict(id="otd", name="历史上的今天", lang="zh", topic="历史"),
 ]
@@ -393,4 +394,4 @@ def apis(get, now):
             print(f"  skip {f.__name__}: {type(e).__name__} {str(e)[:90]}", file=sys.stderr)
             return []
     with ThreadPoolExecutor(12) as ex:
-        return [i for r in ex.map(run, (money.prices, money.twse, money.coins, money.trending, polymarket, launches, quakes, trends, mastodon, bluesky, github, gov_cn, on_this_day)) for i in r]
+        return [i for r in ex.map(run, (money.market, money.twse, money.trending, polymarket, launches, quakes, trends, mastodon, bluesky, github, gov_cn, on_this_day)) for i in r]
