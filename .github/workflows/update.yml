@@ -54,11 +54,11 @@ jobs:
       - id: deploy
         uses: actions/deploy-pages@v4
 
-  # GitHub's timer can stay silent for hours. If it has, each finished update starts the next one itself;
-  # once the timer works again this steps aside. To stop updates: Actions -> Update news and deploy -> "..." -> Disable workflow.
+  # GitHub's timer starts a run now and then and goes silent for hours in between, so every finished update starts the next one itself,
+  # unless another run is already waiting or going. To stop updates: Actions -> Update news and deploy -> "..." -> Disable workflow.
   next:
     needs: build
-    if: ${{ always() && github.event_name != 'schedule' && needs.build.result != 'skipped' && needs.build.result != 'cancelled' }}
+    if: ${{ always() && needs.build.result != 'skipped' && needs.build.result != 'cancelled' }}
     runs-on: ubuntu-latest
     permissions:
       actions: write
@@ -68,8 +68,11 @@ jobs:
           REPO: ${{ github.repository }}
         run: |
           sleep 300
-          since=$(date -u -d '40 minutes ago' +%Y-%m-%dT%H:%M:%SZ)
-          timer=$(gh run list -R "$REPO" --workflow update.yml --event schedule --limit 5 --json createdAt --jq "[.[] | select(.createdAt > \"$since\")] | length")
-          waiting=$(gh run list -R "$REPO" --workflow update.yml --limit 10 --json status --jq '[.[] | select(.status == "queued" or .status == "pending")] | length')
-          echo "timer runs lately: $timer, already waiting: $waiting"
-          if [ "$timer" = "0" ] && [ "$waiting" = "0" ]; then gh workflow run update.yml -R "$REPO"; fi
+          for try in 1 2 3 4 5; do
+            others=$(gh run list -R "$REPO" --workflow update.yml --limit 15 --json status,databaseId --jq "[.[] | select(.databaseId != ${{ github.run_id }} and .status != \"completed\")] | length") || { sleep 60; continue; }
+            echo "other runs waiting or going: $others"
+            [ "$others" != "0" ] && exit 0
+            gh workflow run update.yml -R "$REPO" && exit 0
+            sleep 60
+          done
+          exit 1
