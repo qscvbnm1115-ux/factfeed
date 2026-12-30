@@ -6,7 +6,7 @@ Wikipedia is asked for one page at a time and its Retry-After is honoured.
 """
 import json, re, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
-import enrich, fetch
+import enrich, fetch, money
 OUT = Path(__file__).resolve().parent.parent / "data" / "library.json"
 UA = "FactFeed/1.0 (personal news reader; python-urllib)"
 
@@ -245,6 +245,15 @@ def main():
         texts(save)
     if "core" in parts:
         linked("Wikipedia:基礎條目", 7, 2000, save)
+    if "money" in parts:
+        have = {i["title"] for i in got.values()}
+        want = [w for w in money.WIKI if w not in have]
+        for n in range(0, len(want), 20):
+            r = wiki("zh.wikipedia.org", titles="|".join(want[n:n + 20]), redirects=1, **EX)
+            new = cards(r["query"].get("pages", []), 6.5, 40)
+            for c in new:
+                c.update(field="钱", full=1)
+            print(f"money: {n + 20}/{len(want)}, library {save(new)}", file=sys.stderr, flush=True)
     if "good" in parts:
         linked("Wikipedia:典范条目", 5.5, 2000, save)
         linked("Wikipedia:优良条目", 5, 3000, save)

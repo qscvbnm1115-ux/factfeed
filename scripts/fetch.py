@@ -73,7 +73,7 @@ BIG = re.compile(r"(地震|海嘯|海啸|颱風|台风|爆炸|空襲|空袭|戰�
 
 FORECAST = re.compile(r"预测|预计|预期|展望|前景|趋势|未来|有望|或将|料将|将达|民调|看涨|看跌|forecast|outlook|predict|project(?:ed|ion)|expect|"
                       r"poll|future|by 20[3-9]\d|will ", re.I)
-WEB = ("webzh", "weben", "futzh", "futen", "sweep", "twweb", "labour", "labouren", "parl", "parlen", "leaders", "leadersen", *(f"tw{n:02d}" for n in range(22)))   # cards from many publishers: show the publisher, not the query
+WEB = ("money", "moneytw", "moneyen", "webzh", "weben", "futzh", "futen", "sweep", "twweb", "labour", "labouren", "parl", "parlen", "leaders", "leadersen", *(f"tw{n:02d}" for n in range(22)))   # cards from many publishers: show the publisher, not the query
 OPINION = re.compile(
     r"(分析|評論|评论|觀點|观点|社論|社论|專欄|专栏|解讀|解读|時評|时评|快評|快评|深度|"
     r"\bopinion\b|\banalysis\b|\bcommentary\b|\bcolumn\b|\beditorial\b|breakingviews|"
@@ -493,7 +493,7 @@ def cross_check(items, names):
 POOL = OUT.parent / "pool.json"
 
 
-def pooled(items, now, days=5, most=3500):
+def pooled(items, now, days=5, most=5000):
     """Whole-web finds from earlier runs, so the feed keeps growing instead of only showing the latest search page."""
     try:
         old = json.loads(POOL.read_text(encoding="utf-8"))
@@ -546,6 +546,8 @@ def write_feed(items, sources):
         j["points"] = i.get("points_zh") or i["points"]
         if body:
             j["n"] = sum(map(len, body))
+            if i.get("dup"):
+                j["points"] = j["points"][:2]     # the long text holds the rest
         j["s"] = s
         slim.append(j)
     now, dump = int(time.time()), lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))

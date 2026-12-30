@@ -4,9 +4,11 @@ rss()  -> extra SOURCES entries handled by fetch.py's normal pipeline
 apis() -> ready-made cards from JSON APIs (forecast markets, launches, earthquakes, trending topics, on this day)
 Card "kind" tells the reader what they are looking at: 新闻 观点 预测 热议 历史 知识 研究 核查 日程.
 """
-import json, re, sys, time, urllib.parse
+import json, random, re, sys, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
+import money
 
 F = [  # id, name, lang, topic, url, hours kept, kind
     ("bbc", "BBC", "en", "全球", "https://feeds.bbci.co.uk/news/world/rss.xml", 72, "新闻"),
@@ -79,9 +81,26 @@ WORLD = """阿富汗 阿尔巴尼亚 阿尔及利亚 安道尔 安哥拉 阿根�
 人权 难民 移民 种族 宗教 伊斯兰 天主教 佛教 性别 同性婚姻 堕胎 死刑 监狱 毒品 枪支 黑帮 贪腐 洗钱 诈骗 人口贩卖 童工 贫困 饥荒 灾害 洪水 山火 干旱 空气污染 塑料 垃圾 濒危动物 世界遗产 王室 诺贝尔奖 吉尼斯 都市传说 冷知识""".split()
 
 
-def sweep_slice(now, size=60):
-    k = int(now.timestamp() // 600) * size % len(WORLD)
-    return (WORLD + WORLD)[k:k + size]
+ANGLES = "经济 政治 社会 文化 科技 犯罪 健康 环境 军事 体育 历史 旅游".split()
+
+
+def sweep_words():
+    """Thousands of names: every country from twelve angles, every subject, and every encyclopedia title and book the library holds."""
+    try:
+        lib = [i["title"] for i in json.loads((Path(__file__).resolve().parent.parent / "data" / "library.json").read_text(encoding="utf-8"))["items"] if i["src"] == "wiki"]
+    except Exception:
+        lib = []
+    places = WORLD[:WORLD.index("哲学")]
+    rows = [WORLD, *[[p + " " + a for p in places] for a in ANGLES], lib]
+    out = sorted({w for g in rows for w in g})
+    random.Random(7).shuffle(out)     # the same mixed order every time, so each run touches a bit of everything
+    return out
+
+
+def sweep_slice(now, size=180):
+    w = sweep_words()
+    k = int(now.timestamp() // 600) * size % len(w)
+    return (w + w)[k:k + size]
 
 
 LABOUR_ZH = ("罢工", "大罢工", "工会 谈判", "工人 抗议", "讨薪", "裁员 抗议", "劳资 纠纷", "工人运动", "国际工会", "国际劳工组织", "示威 游行", "学生 抗议",
@@ -122,6 +141,7 @@ FUTURE_EN = ("2027 forecast", "stock market outlook 2027", "recession forecast",
 def rss(bing_url, now=None):
     """bing_url(words, lang) builds a whole-web Bing News feed URL."""
     out = [dict(id=i, name=n, lang=l, topic=t, feeds=u.split(), hours=h, kind=k, cap=CAPS.get(i, 25)) for i, n, l, t, u, h, k in F]
+    out += money.rss(bing_url)
     out += [
         dict(id="twweb", name="台湾全网", lang="zh", topic="台湾", kind="新闻", hours=96, cap=350, feeds=[bing_url(w, "tw") for w in TW]),
         # one source per county, so a small county is never crowded out by Taipei
@@ -152,6 +172,7 @@ API_SOURCES = [
     dict(id="quake", name="USGS 地震", lang="en", topic="地球"), dict(id="hot", name="热榜", lang="zh", topic="大家在聊"),
     dict(id="masto", name="Mastodon 热文", lang="en", topic="社交热传"), dict(id="bsky", name="Bluesky 热议", lang="en", topic="社交热议"),
     dict(id="github", name="GitHub", lang="en", topic="开源项目"), dict(id="gov", name="中国政府网", lang="zh", topic="政策原文"),
+    dict(id="mkt", name="行情", lang="zh", topic="价格"), dict(id="twco", name="台湾上市公司公告", lang="zh", topic="第一手公告"),
     dict(id="otd", name="历史上的今天", lang="zh", topic="历史"),
 ]
 HOT = [("weibo", "微博"), ("zhihu", "知乎"), ("douyin", "抖音"), ("bilibili-hot-search", "B站"), ("toutiao", "今日头条"),
@@ -331,6 +352,10 @@ def provenance(i):
     """一手 the source itself · 报道 a newsroom's own story · 匿名 a newsroom quoting unnamed people
     转述 retold from elsewhere · 未证实 rumours and hot lists"""
     txt = " ".join([i["title"], *i["points"]])
+    if i.get("prov"):
+        return i["prov"]
+    if i.get("kind") == "行情":
+        return ""
     if i.get("kind") == "核查":
         return "报道"
     if i["src"] in UNPROVEN or RUMOUR.search(txt):
@@ -367,5 +392,5 @@ def apis(get, now):
         except Exception as e:  # one API being down must not stop the rest
             print(f"  skip {f.__name__}: {type(e).__name__} {str(e)[:90]}", file=sys.stderr)
             return []
-    with ThreadPoolExecutor(9) as ex:
-        return [i for r in ex.map(run, (polymarket, launches, quakes, trends, mastodon, bluesky, github, gov_cn, on_this_day)) for i in r]
+    with ThreadPoolExecutor(12) as ex:
+        return [i for r in ex.map(run, (money.prices, money.twse, money.coins, money.trending, polymarket, launches, quakes, trends, mastodon, bluesky, github, gov_cn, on_this_day)) for i in r]

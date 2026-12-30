@@ -49,6 +49,11 @@ h2{margin:0;font-size:clamp(24px,6.9vw,36px);line-height:1.24;font-weight:800;te
 .txt.clip::after{content:"";position:absolute;left:0;right:0;bottom:0;height:90px;background:linear-gradient(transparent,var(--bg))}
 .txt.classic{font-family:"Songti SC","Noto Serif SC","Noto Serif CJK SC","STSong",serif;font-size:calc(var(--fs) + 2px);line-height:1.95}.txt.classic p:first-child{font-weight:400;font-size:1em}
 .morebtn{display:block;width:100%;min-height:48px;border-radius:10px;background:var(--soft);font-weight:700;margin:2px 0 14px;color:var(--ink)}
+.board{width:100%;border-collapse:collapse;font-size:16px;margin:0 0 14px;font-variant-numeric:tabular-nums}
+.board td{padding:9px 0;border-bottom:1px solid var(--line);vertical-align:middle;line-height:1.35}.board td:first-child{font-weight:600;overflow-wrap:anywhere;padding-right:8px}
+.board td:nth-child(2){width:66px}.board td:nth-child(3){text-align:right;white-space:nowrap;padding-left:8px}.board td:last-child{text-align:right;font-weight:800;white-space:nowrap;padding-left:10px;width:78px}
+.board svg{display:block;width:62px;height:24px;fill:none;stroke-width:1.8;stroke-linejoin:round}
+.up{color:light-dark(#c81e1e,#ff7b72);stroke:currentColor}.down{color:light-dark(#0a7a43,#4fd48a);stroke:currentColor}.board td.up,.board td.down{stroke:none}
 .nums{display:flex;flex-wrap:wrap;gap:6px 18px;margin:4px 0 16px;padding:12px 0;border-block:1px solid var(--line)}
 .nums span{font-size:24px;font-weight:800;line-height:1.2;color:var(--k);font-variant-numeric:tabular-nums}
 .odds{margin:0 0 14px}.odds div{margin:0 0 10px}.odds span{display:flex;justify-content:space-between;gap:12px;font-weight:600;font-size:16px;line-height:1.4}
@@ -131,7 +136,7 @@ const T=i=>i.title_zh||i.title,P=i=>i.points_zh&&i.points_zh.length?i.points_zh:
 const PAST=["历史","知识","研究","原典","好书","项目"],FUTURE=["预测","日程"];
 const TIPS=[["一手来源，不等于全部真相。","官方原文能证明「官方这么说过」。想知道事情真的怎样，再看别家怎么报。"],["先找五件事：谁、何时、在哪、做了什么、多少。","少了其中两样，就先别急着相信。"],
  ["热榜只代表很多人在搜。","它告诉你大家在看什么，不告诉你什么是真的。"],["概率不是预言。","市场说 70%，意思是十次里大约有三次不会发生。"],["同一件事，换一家再看一遍。","卡片下面的「别家怎么说」，就是为这个准备的。"]];
-const LOOK={世界:"#1d3fbb",台湾:"#006f5f",罢工与诉求:"#c4240f",议会与领导人:"#5a2a83",预测:"#5b33c9",日程:"#20408f",知识:"#0a628f",历史:"#7d4a12",原典:"#6d3b1b",好书:"#2d6328",研究:"#006570",热议:"#c2400a",观点:"#a31f63",项目:"#30363d",核查:"#8a5a00"};
+const LOOK={世界:"#1d3fbb",台湾:"#006f5f",罢工与诉求:"#c4240f",议会与领导人:"#5a2a83",预测:"#5b33c9",日程:"#20408f",知识:"#0a628f",历史:"#7d4a12",原典:"#6d3b1b",好书:"#2d6328",研究:"#006570",热议:"#c2400a",观点:"#a31f63",项目:"#30363d",钱:"#8a1538",行情:"#8a1538",核查:"#8a5a00"};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
@@ -174,8 +179,8 @@ function rank(items){
 
 // one stream: news leads, with the past and the future woven between
 function shuffle(items,wild){return items.map(i=>[i,(i.imp||5)+Math.random()*wild]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
-const GROUP={};[["tw","cna ltn udn pts newtalk twweb"],["mov","labour labouren labornotes pdispatch"],["gov","parl parlen leaders leadersen europarl gov wh"]].forEach(([g,l])=>l.split(" ").forEach(x=>GROUP[x]=g));
-const NEWSBEAT=["world","tw","mov","world","gov","tw","world","mov","tw","gov"];   // Taiwan, movements and governments come round again and again
+const GROUP={};[["tw","cna ltn udn pts newtalk twweb"],["mov","labour labouren labornotes pdispatch"],["gov","parl parlen leaders leadersen europarl gov wh"],["money","money moneytw moneyen mkt twco cls bloomberg fed boe sec"]].forEach(([g,l])=>l.split(" ").forEach(x=>GROUP[x]=g));
+const NEWSBEAT=["world","money","tw","mov","money","world","gov","tw","money","world","mov","tw","money","gov"];   // Taiwan, movements and governments come round again and again
 function groups(items,order,beat,key){   // rank inside each group, then deal the groups out in a fixed rhythm
  const g={},out=[];items.forEach(i=>(g[key(i)]=g[key(i)]||[]).push(i));for(const k in g)g[k]=order(g[k]);
  let k=0;const ks=beat||Object.keys(g).sort(()=>Math.random()-.5);
@@ -185,10 +190,11 @@ function weave(items){
  const now=[],past=[],fut=[];items.forEach(i=>(PAST.includes(i.kind)?past:FUTURE.includes(i.kind)?fut:now).push(i));
  const fresh=a=>a.filter(i=>!st.read[i.id]),t=Date.now()/1000,per={};
  const lead=now.filter(i=>(i.imp||0)>=7.6&&size0(i)>=140&&!st.read[i.id]&&t-(i.t||0)<129600).sort((a,b)=>rich(b)-rich(a)).filter(i=>!i.hot||(per[i.hot]=(per[i.hot]||0)+1)<=1).filter(i=>(per["g"+groupOf(i)]=(per["g"+groupOf(i)]||0)+1)<=2).slice(0,8);
- const L=new Set(lead),N=lead.concat(groups(now.filter(i=>!L.has(i)),rank,NEWSBEAT,i=>GROUP[i.src]||(/^tw\d\d$/.test(i.src)?"tw":"world"))),
+ const L=new Set(lead),N=lead.concat(groups(now.filter(i=>!L.has(i)),rank,NEWSBEAT,groupOf)),
   P=groups(fresh(past),a=>shuffle(a,4),null,i=>i.src),F=groups(fresh(fut),a=>shuffle(a,3),null,i=>i.src);
- const out=[],beat=[N,N,P,N,N,N,F,N,N,P,N,N];let k=0;
- while(N.length||P.length||F.length){const q=beat[k++%beat.length];if(q.length)out.push(q.shift())}
+ const B=N.filter(i=>i.kind==="行情"&&!st.read[i.id]).sort((a,b)=>b.imp-a.imp),isB=new Set(B),M=N.filter(i=>!isB.has(i));   // price tables come early and at a steady pace
+ const out=[],beat=[M,M,P,M,M,M,F,M,M,P,M,M];let k=0;
+ while(M.length||P.length||F.length||B.length){if(B.length&&out.length%11===4){out.push(B.shift());continue}const q=beat[k++%beat.length];if(q.length)out.push(q.shift());else if(!M.length&&!P.length&&!F.length)out.push(B.shift())}
  return out}
 function pick(){
  let it=data.items.concat(lib);
@@ -203,8 +209,10 @@ const rich=i=>i.imp+(i.n?1:0)+(i.img?.8:0);
 const HEART='<svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9.3-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.3 6C19 16.6 12 21 12 21z"/></svg>';
 let byId=new Map(),wikiBy=new Map();
 function reindex(){byId=new Map(data.items.concat(lib).map(i=>[i.id,i]));wikiBy=new Map(lib.filter(i=>i.src==="wiki").map(i=>[i.title.replace(/ ?\(.*/,""),i]))}
-const groupOf=i=>GROUP[i.src]||(/^tw\d\d$/.test(i.src)?"tw":"world");
-function look(i){const k=i.kind||"新闻";return k==="新闻"?{world:"世界",tw:"台湾",mov:"罢工与诉求",gov:"议会与领导人"}[groupOf(i)]:k}
+// stories about money that came in through the general feeds count as money too
+const MONEY=/股市|股价|股票|A股|港股|美股|台股|基金|债券|国债|央行|降息|加息|升息|通胀|通膨|汇率|匯率|金价|金價|油价|油價|比特币|比特幣|加密货币|财报|財報|营收|營收|净利|IPO|上市|期货|期貨|房价|房價|房贷|房貸|关税|關稅|投资人|投資人|並購|收购|市值|融资/;
+const groupOf=i=>GROUP[i.src]||(/^tw\d\d$/.test(i.src)?"tw":["world",undefined].includes(GROUP[i.src])&&MONEY.test(T(i))?"money":"world");
+function look(i){const k=i.kind||"新闻";return k==="新闻"?{world:"世界",tw:"台湾",mov:"罢工与诉求",gov:"议会与领导人",money:"钱"}[groupOf(i)]:k}
 // background: the encyclopedia entry for the longest name in the headline
 function background(i){
  if(i.src==="wiki"||i.src==="text"||i.src==="book")return null;const t=norm(T(i));let best=null;
@@ -222,8 +230,10 @@ function row(i,extra){return `<button data-id="${esc(i.id)}" ${extra||""} class=
 function textOf(i){const l=i.long||{};return l.b?(i.dup?[]:P(i).slice(0,2)).concat(l.b):P(i)}
 // papers come with formula code; show it as ordinary text
 const plain=p=>p.includes("\\")||p.includes("$")?p.replace(/\\(?:mathrm|textit|textbf|text|rm|mathbf|emph)\s*\{([^}]*)\}/g,"$1").replace(/\$([^$\n]{1,80})\$/g,(m,x)=>/[\\^_={]|^[A-Za-z]$/.test(x)?x.replace(/\\(sim|approx)/g,"约").replace(/\\times/g,"×").replace(/\\(?:odot)/g,"☉").replace(/\^\{?2\}?/g,"²").replace(/\^\{?3\}?/g,"³").replace(/[{}\\_]/g,""):m):p;
+const spark=(s,d)=>{if(!s||s.length<3)return "";const lo=Math.min(...s),hi=Math.max(...s)||1,r=hi-lo||1;return `<svg class="${d}" viewBox="0 0 62 24" aria-hidden="true"><polyline points="${s.map((v,n)=>(1+n*60/(s.length-1)).toFixed(1)+","+(22-(v-lo)/r*20).toFixed(1)).join(" ")}"/></svg>`};
 function words(i){
  const l=i.long||{},k=i.kind;
+ if(i.board)return P(i).map(p=>`<p>${esc(p)}</p>`).join("")+`<table class="board">${i.board.map(([a,p,c,s,own])=>{const d=c>0?"up":c<0?"down":"";return `<tr><td>${esc(a)}</td><td>${spark(s,s.length&&s.at(-1)>=s[0]?"up":"down")}</td><td>${esc(p)}</td><td class="${d}">${own||(c>0?"+":"")+c.toFixed(2)+"%"}</td></tr>`}).join("")}</table>`+(i.span?`<p class="note">小图是${i.span}的走势。</p>`:"");
  if(i.odds)return `<div class="odds">${P(i).map((p,n)=>`<div><span>${esc(p)}<b>${i.odds[n]<1?"不到 1":Math.round(i.odds[n])}%</b></span><i style="--w:${Math.max(1,i.odds[n])}%"></i></div>`).join("")}</div>${(l.b||[]).map(p=>`<p>${esc(p)}</p>`).join("")}`;
  if(i.src==="hot")return `<ol>${P(i).map((p,n)=>`<li>${l.links?`<a href="${esc(l.links[n])}" target="_blank" rel="noopener">${esc(p)}</a>`:esc(p)}</li>`).join("")}</ol>`;
  const paras=[];let c="";   // join short sentences into paragraphs so it reads like an article, not a list
@@ -238,7 +248,7 @@ function card(i,n){
   <h2>${esc(T(i))}</h2></div>
  <div class="in">
   <p class="by">${pv?`<span class="${pv[0]}">${pv[1]}</span>`:""}${also.length?`　<b>另有 ${also.length} 家在报：</b>${esc(also.slice(0,3).join("、"))}`:""}<span class="len"></span></p>
-  <div class="txt clip ${k==="原典"?"classic":""}">${words(i)}</div><button class="morebtn" data-act="more" hidden></button>
+  <div class="txt ${i.board?"":"clip"} ${k==="原典"?"classic":""}">${words(i)}</div><button class="morebtn" data-act="more" hidden></button>
   ${(i.nums||[]).length>1?`<div class="nums">${i.nums.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:""}
   ${i.note?`<p class="note">${esc(i.note)}</p>`:prov==="匿名"?'<p class="note">消息来自没有具名的人，等官方或当事人证实。</p>':""}
   ${i.check?`<div class="box warn"><h3>有人查过相关说法</h3><p><a href="${esc(i.check.link)}" target="_blank" rel="noopener">${esc(i.check.by)}：${esc(i.check.title)}</a></p></div>`:""}
@@ -266,15 +276,16 @@ function more(upTo){
  if(shown>=list.length&&wildDone&&!f.querySelector(".end")){const d=document.createElement("div");d.innerHTML='<section class="card tip end"><h2>先到这里</h2><p>现在连不上维基百科，准备好的内容都给你了。</p><p><button id="again" class="morebtn">从头再来</button></p></section>';f.appendChild(d.firstElementChild)}
  if(list.length-shown<60)wild();
 }
-// 刷不完: when the prepared cards run low, pull random articles straight from Chinese Wikipedia
+// 刷不完: when the prepared cards run low, pull random articles from Chinese Wikipedia, and every fourth time original texts from Wikisource
+let wildTurn=0;
 async function wild(){
- if(wildBusy||wildDone)return;wildBusy=true;const mine=list;
+ if(wildBusy||wildDone)return;wildBusy=true;const mine=list,ws=++wildTurn%4===0,site=ws?"zh.wikisource.org":"zh.wikipedia.org";
  try{
-  const r=await fetch("https://zh.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=random&grnnamespace=0&grnlimit=20&prop=extracts|info|pageimages&piprop=thumbnail&pithumbsize=800&pilimit=20&inprop=varianttitles&exintro=1&explaintext=1&exlimit=20&variant=zh-cn");
+  const r=await fetch("https://"+site+"/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=random&grnnamespace=0&grnlimit=20&prop=extracts|info|pageimages&piprop=thumbnail&pithumbsize=800&pilimit=20&inprop=varianttitles&exintro=1&explaintext=1&exlimit=20&variant=zh-cn");
   if(!r.ok)throw new Error(r.status);
   const have=new Set(lib.map(i=>i.id)),got=((await r.json()).query.pages||[]).map(p=>{
    const x=(p.extract||"").replace(/\s+/g," ").replace(/（[^（）]{0,160}）|\([^()]{0,160}\)/g,"").trim(),pts=(x.match(/[^。！？]+[。！？]?/g)||[]).map(s=>s.trim()).filter(s=>s.length>8).slice(0,14);
-   return x.length<50||!pts.length||/可以指|可能指|消歧/.test(x.slice(0,60))?null:{id:"w"+p.pageid,src:"wiki",kind:"知识",title:(p.varianttitles||{})["zh-cn"]||p.title,points:pts,...(p.thumbnail?{img:p.thumbnail.source}:{}),link:"https://zh.wikipedia.org/zh-cn/"+encodeURIComponent(p.title.replace(/ /g,"_")),imp:3}
+   return x.length<(ws?90:50)||!pts.length||/可以指|可能指|消歧/.test(x.slice(0,60))?null:{id:(ws?"s":"w")+p.pageid,src:ws?"text":"wiki",kind:ws?"原典":"知识",title:(p.varianttitles||{})["zh-cn"]||p.title,points:pts,...(p.thumbnail?{img:p.thumbnail.source}:{}),link:"https://"+site+"/zh-cn/"+encodeURIComponent(p.title.replace(/ /g,"_")),imp:3}
   }).filter(i=>i&&!have.has(i.id)&&!st.read[i.id]);
   lib.push(...got);got.forEach(i=>byId.set(i.id,i));if(mine===list)list.push(...got);
  wildMiss=0}catch(e){if(++wildMiss>2)wildDone=true;else await new Promise(r=>setTimeout(r,4000*wildMiss))}
@@ -306,7 +317,7 @@ function speak(){
 function listen(on){talking=on;$("#listen").classList.toggle("on",on);$("#listen span").textContent=on?"停":"听";if(on){if(!synth){toast("这个浏览器不能朗读");return listen(false)}toast("开始念，念完自动下一条");speak()}else if(synth)synth.cancel()}
 
 function openSheet(id){
- if(id==="outline"){$("#olq").value="";$("#hotq").innerHTML=["台湾","罢工","游行","川普","习近平","议会","赖清德","俄罗斯","古巴","美股","人工智能","诈骗","地震","考古","宇宙","恐龙","史记","未证实"].concat(data.sources.filter(s=>/^tw\d/.test(s.id)&&s.n).map(s=>s.name)).map(q=>`<button data-q="${q}">${q}</button>`).join("");outline("")}
+ if(id==="outline"){$("#olq").value="";$("#hotq").innerHTML=["股市","台股","美股","黄金","比特币","房价","骗局","财报","台湾","罢工","游行","川普","习近平","议会","赖清德","俄罗斯","古巴","人工智能","诈骗","地震","考古","宇宙","恐龙","史记","未证实"].concat(data.sources.filter(s=>/^tw\d/.test(s.id)&&s.n).map(s=>s.name)).map(q=>`<button data-q="${q}">${q}</button>`).join("");outline("")}
  if(id==="me"){leave();
   $("#stats").innerHTML=[[(st.words||0).toLocaleString(),"今天读的字"],[Math.floor((st.secs||0)/60),"今天分钟"],[st.todayRead||0,"今天条数"],[(st.allWords||0).toLocaleString(),"累计字数"],[st.streak||0,"连续天数"],[st.total||0,"累计条数"]].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join("");
   $("#size").innerHTML=["小","中","大","特大"].map((x,n)=>`<button data-size="${n}" aria-pressed="${n===(st.size??1)}">${x}</button>`).join("");
@@ -316,7 +327,7 @@ function openSheet(id){
 let t2s=null;
 fetch("data/t2s.txt").then(r=>r.ok?r.text():"").then(x=>{const [a,b]=x.split("\n");if(b){const p=[...a],q=[...b];t2s=new Map(p.map((c,n)=>[c,q[n]]))}}).catch(()=>{});
 const ALIAS=[["川普","特朗普","trump"],["习近平","xi jinping"],["普京","普丁","普亭","putin"],["泽连斯基","泽伦斯基","zelensk"],["内塔尼亚胡","纳坦雅胡","netanyahu"],["马克龙","马克宏","macron"],
- ["马斯克","musk"],["万斯","范斯"],["朝鲜","北韩"],["纽西兰","新西兰"],["议会","国会","立法院"],["罢工","大罢工","strike"],["游行","示威"],["导弹","飞弹"],["人工智能","人工智慧"],["网络","网路"]];
+ ["马斯克","musk"],["万斯","范斯"],["朝鲜","北韩"],["纽西兰","新西兰"],["议会","国会","立法院"],["股市","股票","股价"],["骗局","诈骗","庞氏","诈欺"],["房价","房市","楼市"],["财报","业绩","营收"],["比特币","加密货币","虚拟货币"],["罢工","大罢工","strike"],["游行","示威"],["导弹","飞弹"],["人工智能","人工智慧"],["网络","网路"]];
 const norm=s=>{s=s.toLowerCase();return t2s?s.replace(/[\u4e00-\u9fff]/g,c=>t2s.get(c)||c):s};   // 繁體 and 简体 find each other
 
 function outline(q){
