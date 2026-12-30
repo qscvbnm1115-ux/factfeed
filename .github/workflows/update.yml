@@ -12,14 +12,13 @@ permissions:
   pages: write
   id-token: write
 
-concurrency:
-  group: pages
-  cancel-in-progress: false   # let a running update finish
-
 jobs:
   build:
     if: ${{ !github.event.repository.private }}   # a private repo would burn its free minutes and has no free Pages
     runs-on: ubuntu-latest
+    concurrency:
+      group: pages
+      cancel-in-progress: false   # let a running update finish
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
