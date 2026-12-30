@@ -1,0 +1,44 @@
+name: Update news and deploy
+
+on:
+  schedule:
+    - cron: "*/10 * * * *"   # every 10 minutes (GitHub may start runs a few minutes late)
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    if: ${{ !github.event.repository.private }}   # a private repo would burn its free minutes and has no free Pages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Restore translation cache
+        uses: actions/cache@v4
+        with:
+          path: data/translations.json
+          key: translations-${{ github.run_id }}
+          restore-keys: translations-
+      - name: Fetch feeds
+        run: python scripts/fetch.py
+        env:
+          GITHUB_TOKEN: ${{ github.token }}   # only raises the GitHub search rate limit
+        timeout-minutes: 9
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: .
+      - id: deploy
+        uses: actions/deploy-pages@v4

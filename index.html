@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<title>事实快刷</title>
+<meta name="claude:search" content="A phone app with one endless feed that mixes everything worth knowing, one item per screen, swiped up like short videos. Breaking news, trending topics, history, encyclopedia knowledge, landmark research, forecasts and scheduled events are interleaved, each with key points, a label for fact, opinion, forecast or rumour, and a button to the original. Has search, saved items, a reading streak and automatic refresh.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b0b0f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="事实快刷">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+:root{color-scheme:dark;--bg:#0b0b0f;--ink:#f4f4f6;--dim:#a3a3ad;--line:#26262e;--card:#15151b;--acc:#ff2d55;--ok:#2fd27a;--warn:#ffb020;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--ink);overflow:hidden}
+body{font:16px/1.55 -apple-system,BlinkMacSystemFont,"PingFang TC","PingFang SC","Noto Sans CJK TC","Microsoft JhengHei",sans-serif}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer;padding:0}
+button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:2px}
+a{color:inherit}
+
+#feed{height:100dvh;overflow-y:auto;scroll-snap-type:y mandatory;overscroll-behavior:contain;scrollbar-width:none}
+#feed::-webkit-scrollbar{display:none}
+.card{touch-action:manipulation;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;position:relative;overflow:hidden;
+display:flex;flex-direction:column;justify-content:flex-end;padding:calc(var(--st) + 96px) 84px calc(var(--sb) + 44px) 20px;
+background:radial-gradient(120% 70% at 85% 0%,var(--c) 0%,transparent 60%),linear-gradient(180deg,#0b0b0f 0%,#0b0b0f 100%)}
+.card::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,transparent 30%,rgba(0,0,0,.55));pointer-events:none}
+.card>*{position:relative}
+.big{position:absolute;top:calc(var(--st) + 92px);left:16px;right:16px;font-weight:900;font-size:clamp(64px,22vw,140px);line-height:.9;
+color:var(--c);opacity:.16;letter-spacing:-.04em;white-space:nowrap;overflow:hidden;pointer-events:none}
+.meta{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-bottom:10px;font-size:13px}
+.src{background:var(--c);color:#000;font-weight:800;padding:3px 9px;border-radius:6px}
+.pill{border:1px solid rgba(255,255,255,.22);padding:2px 8px;border-radius:99px;color:#e6e6ea}
+.pill.ok{border-color:var(--ok);color:var(--ok)}.pill.q{border-color:var(--warn);color:var(--warn)}.pill.new{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}
+h2{font-size:clamp(22px,6.4vw,32px);line-height:1.2;margin:0 0 14px;font-weight:800;text-wrap:pretty;overflow-wrap:anywhere}
+.ol{background:rgba(20,20,26,.78);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.08);border-radius:16px;padding:12px 14px;max-height:38dvh;overflow:auto}
+.ol b{display:block;font-size:13px;color:var(--dim);font-weight:600;margin-bottom:4px}
+.ol ul{margin:0 0 8px;padding-left:18px}.ol li{margin:2px 0;font-size:15px;line-height:1.5}
+.nums{display:flex;flex-wrap:wrap;gap:6px}.nums span{background:#fff;color:#000;font-weight:800;border-radius:6px;padding:2px 8px;font-size:14px;font-variant-numeric:tabular-nums}
+.sub{color:var(--warn);font-size:13px;margin-top:8px}
+.ol .none{color:var(--dim);font-size:14px;margin:0}
+.ai{margin-top:8px;font-size:14px;color:#d7d7de}.ai summary{color:#ffb98a;cursor:pointer;min-height:32px;list-style:none}.ai p{margin:6px 0}.ai p b{display:inline;color:#fff;margin-right:6px}.ai .from{color:var(--dim);font-size:13px}
+.pill.hot{background:#ff2d55;border-color:#ff2d55;color:#fff;font-weight:800}
+h2 a{text-decoration:none}
+.go{display:flex;align-items:center;gap:8px;margin-top:12px;min-height:50px;padding:0 16px;border-radius:14px;background:#fff;color:#000;font-weight:800;font-size:17px;text-decoration:none}
+.go small{font-weight:500;color:#555;font-size:13px;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.go span{font-size:24px;line-height:1}
+#fresh{position:fixed;left:50%;top:calc(var(--st) + 64px);transform:translateX(-50%);z-index:12;background:#ff2d55;color:#fff;font-weight:800;border-radius:99px;padding:10px 18px;min-height:44px;display:none;box-shadow:0 6px 20px rgba(0,0,0,.4)}
+#fresh.show{display:block}
+.refresh{width:44px;height:44px;flex:none;display:grid;place-items:center}.refresh svg{width:22px;height:22px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round}.refresh.spin svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+.card{content-visibility:auto;contain-intrinsic-size:100vw 100dvh}
+.kind{font-weight:800;padding:3px 9px;border-radius:6px;background:#fff;color:#000}
+.kind.k预测,.kind.k日程{background:#b79bff}.kind.k热议{background:#ffb020}.kind.k观点{background:#ff9ec4}.kind.k历史{background:#e6c79a}.kind.k知识{background:#8fd3ff}.kind.k研究{background:#7fe3cf}
+.kind.k原典{background:#f0b45a}.kind.k好书{background:#c9e265}.kind.k项目{background:#d0d4ff}
+.prov一手,.prov原著全文{border-color:#3ddc84!important;color:#3ddc84!important}.prov未证实,.prov匿名{border-color:#ff8f6b!important;color:#ff8f6b!important}
+.check{display:block;margin:10px 0 0;padding:10px 12px;border:1px solid #ffb020;border-radius:12px;color:#ffd58a;font-size:14px;text-decoration:none}
+.note{color:var(--dim);font-size:13px;margin:8px 0 0}.ol li a{color:inherit;text-underline-offset:3px;text-decoration-color:#666}
+.find{display:flex;gap:8px;margin:8px 0}.find a{flex:1;text-align:center;border:1px solid var(--line);border-radius:12px;padding:10px;text-decoration:none;color:#8fd3ff;font-size:15px}
+.pill.star{border-color:#ff9a5a;color:#ff9a5a;font-weight:700}
+.orig{margin-top:8px;font-size:14px;color:var(--dim)}.orig summary{color:#8fd3ff;cursor:pointer;min-height:32px;list-style:none}.orig p{margin:4px 0}
+
+.rail{position:absolute;right:10px;bottom:calc(var(--sb) + 60px);display:flex;flex-direction:column;gap:18px;align-items:center;z-index:2}
+.rail button,.rail a{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:12px;text-decoration:none;min-width:56px}
+.rail .ic{width:46px;height:46px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;transition:transform .15s}
+.rail button:active .ic,.rail a:active .ic{transform:scale(.88)}
+.rail svg{width:24px;height:24px;fill:none;stroke:#fff;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.rail .on svg{fill:var(--acc);stroke:var(--acc)}
+
+.heart{position:absolute;width:110px;height:110px;pointer-events:none;z-index:5;animation:pop .8s ease-out forwards}
+.heart svg{width:100%;height:100%;fill:var(--acc)}
+@keyframes pop{0%{transform:translate(-50%,-50%) scale(.3);opacity:0}25%{transform:translate(-50%,-50%) scale(1.15);opacity:1}100%{transform:translate(-50%,-90%) scale(1);opacity:0}}
+
+header{position:fixed;top:0;left:0;right:0;z-index:10;padding:calc(var(--st) + 8px) 12px 8px;display:flex;align-items:center;gap:8px;
+background:linear-gradient(180deg,rgba(0,0,0,.7),transparent)}
+.ask{flex:1;text-align:left;min-height:44px;padding:0 16px;border-radius:22px;background:rgba(255,255,255,.13);color:rgba(255,255,255,.75);font-size:16px}
+.ring{position:relative;width:44px;height:44px;flex:none}
+.ring svg{width:44px;height:44px;transform:rotate(-90deg)}.ring circle{fill:none;stroke-width:4}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-size:11px;font-weight:800}
+.streak{display:flex;align-items:center;gap:2px;font-weight:800;font-size:15px;flex:none;min-height:44px;padding:0 4px}
+.streak svg{width:20px;height:20px;fill:#ff7a1a}
+#bar{position:fixed;left:0;bottom:0;height:3px;background:#fff;z-index:10;transition:width .25s}
+#count{position:fixed;left:20px;bottom:calc(var(--sb) + 12px);font-size:13px;color:var(--dim);z-index:10;font-variant-numeric:tabular-nums}
+
+.toast{position:fixed;left:50%;top:calc(var(--st) + 70px);transform:translate(-50%,-20px);opacity:0;background:#fff;color:#000;font-weight:800;
+padding:10px 16px;border-radius:99px;z-index:30;transition:.3s;white-space:nowrap;font-size:15px}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+.sheet{position:fixed;inset:0;z-index:20;background:rgba(0,0,0,.5);display:none}
+.sheet.open{display:block}
+.panel{position:absolute;left:0;right:0;bottom:0;max-height:86dvh;background:#121217;border-radius:20px 20px 0 0;padding:8px 16px calc(var(--sb) + 20px);overflow:auto;animation:up .25s ease-out}
+@keyframes up{from{transform:translateY(40%)}}
+[hidden]{display:none!important}
+#olq{width:100%;font-size:16px;min-height:44px;border-radius:12px;border:1px solid var(--line);background:#1b1b22;color:#fff;padding:0 14px;margin-bottom:4px}
+.grab{width:40px;height:5px;border-radius:9px;background:#3a3a44;margin:4px auto 12px}
+.panel h3{margin:4px 0 4px;font-size:22px}.panel p.lead{margin:0 0 14px;color:var(--dim);font-size:14px}
+.grp{margin:16px 0 6px;display:flex;align-items:center;gap:8px;font-weight:800}
+.grp i{width:10px;height:10px;border-radius:3px;background:var(--c)}
+.grp small{color:var(--dim);font-weight:500}
+.row{display:flex;gap:10px;width:100%;text-align:left;padding:10px 0;border-bottom:1px solid var(--line);font-size:15px;line-height:1.4;min-height:44px}
+.row.read{color:var(--dim)}.row em{font-style:normal;color:var(--dim);font-size:12px;flex:none;width:44px;padding-top:2px}
+.row .v{color:var(--ok);flex:none}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:8px 0 16px}
+.chips button{border:1px solid var(--line);border-radius:99px;padding:8px 14px;min-height:44px;font-size:15px}
+.chips button[aria-pressed=true]{background:var(--c,#fff);color:#000;border-color:transparent;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:8px 0 16px}
+.stats div{background:var(--card);border-radius:14px;padding:12px}.stats b{display:block;font-size:26px;line-height:1.1}.stats span{font-size:12px;color:var(--dim)}
+.close{width:100%;margin-top:16px;background:#fff;color:#000;font-weight:800;border-radius:12px;min-height:48px}
+
+.rule{background:#111;justify-content:center;padding-right:20px}
+.rule .k{font-size:14px;color:var(--acc);font-weight:800;margin-bottom:10px}
+.rule h2{font-size:clamp(26px,7.5vw,40px)}
+.rule .good,.rule .bad{border-radius:14px;padding:12px 14px;margin-top:10px;font-size:16px}
+.rule .good{background:rgba(47,210,122,.12);color:#b6f5cf}.rule .bad{background:rgba(255,45,85,.12);color:#ffc0cc}
+.end{justify-content:center;text-align:center;padding-right:20px;background:#0b0b0f}
+.end h2{font-size:34px}.end button{margin:8px auto 0;background:#fff;color:#000;font-weight:800;border-radius:99px;padding:12px 22px;min-height:48px}
+#load{height:100dvh;display:grid;place-items:center;text-align:center;color:var(--dim);padding:24px}
+#load b{display:block;color:#fff;font-size:30px;margin-bottom:6px}
+@media (min-width:700px){.card{padding-left:calc(50vw - 300px);padding-right:calc(50vw - 300px + 70px)}.rail{right:calc(50vw - 330px)}.big{left:calc(50vw - 300px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}#feed{scroll-behavior:auto}}
+</style>
+</head>
+<body>
+<header>
+  <button class="ask" id="ask">搜任何事</button>
+  <button class="refresh" id="refreshBtn" aria-label="立即刷新"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg></button>
+  <button class="streak" id="streakBtn" aria-label="连续天数与今日统计"><svg viewBox="0 0 24 24"><path d="M12 2c1 4 5 6 5 11a5 5 0 0 1-10 0c0-2 1-3.5 2-4.5 0 2 1 3 2 3-1-3 0-7 1-9.5z"/></svg><span id="streak">1</span></button>
+  <button class="ring" id="ringBtn" aria-label="今日阅读目标">
+    <svg viewBox="0 0 44 44"><circle cx="22" cy="22" r="18" stroke="#2a2a33"/><circle id="ringArc" cx="22" cy="22" r="18" stroke="#ff2d55" stroke-linecap="round" stroke-dasharray="113.1" stroke-dashoffset="113.1"/></svg>
+    <b id="ringTxt">0'</b>
+  </button>
+</header>
+
+<main id="feed" aria-live="polite"><div id="load"><div><b>事实快刷</b>从宇宙诞生到刚刚发生，正在载入…</div></div></main>
+<div id="count"></div>
+<div id="bar"></div>
+<div class="toast" id="toast"></div>
+<button id="fresh"></button>
+
+<div class="sheet" id="outline" role="dialog" aria-label="今日大纲"><div class="panel">
+  <div class="grab"></div>
+  <h3>大纲与搜索</h3>
+  <p class="lead" id="olLead"></p>
+  <input id="olq" type="search" placeholder="搜任何事：黑洞、印度罢工、美股" aria-label="搜索全部内容">
+  <div class="find" id="find" hidden></div>
+  <div id="olBody"></div>
+  <button class="close" data-close>回到刷新闻</button>
+</div></div>
+
+<div class="sheet" id="me" role="dialog" aria-label="我的"><div class="panel">
+  <div class="grab"></div>
+  <h3>今天的你</h3>
+  <p class="lead">每天 15 分钟，过去、现在、未来都刷一点。</p>
+  <div class="stats" id="stats"></div>
+  <b>只看这些来源</b>
+  <div class="chips" id="srcChips"></div>
+  <b>已收藏</b>
+  <div id="saved"></div>
+  <button class="close" data-close>继续刷</button>
+</div></div>
+
+<script>
+{
+const SRC_COLOR={cna:"#ff3b5c",reuters:"#ff8000",ap:"#e8e8e8",xinhua:"#ff4d2e",cls:"#ffcc00",bloomberg:"#9b6bff",snopes:"#2fd2c4",politifact:"#4da3ff",stats:"#38d97a",horizon:"#ff9a5a"};
+const PALETTE=["#ff8f6b","#5ec8ff","#c792ff","#ffd166","#62e0a1","#ff7eb6","#9fb4ff","#f4a259","#4fd6c9","#e88cff"];
+const color=id=>SRC_COLOR[id]||PALETTE[[...String(id)].reduce((h,c)=>(h*31+c.charCodeAt(0))>>>0,7)%PALETTE.length];
+const T=i=>i.title_zh||i.title,P=i=>i.points_zh&&i.points_zh.length?i.points_zh:i.points;
+const PAST=["历史","知识","研究","原典","好书","项目"],FUTURE=["预测","日程"];
+const RULES=[
+ {k:"辨识口诀",h:"先找五个要素",good:"✓ 谁、何时、在哪、宣布什么、数据多少 ＝ 事实",bad:"✗ 由此可见、显然、应该、恐怕 ＝ 主观解读"},
+ {k:"验证原则",h:"重大事件，至少两个独立来源",good:"✓ 卡片上的绿色「交叉验证」= 另一家来源也报了",bad:"? 橙色「单一来源」= 先打个问号"},
+ {k:"筛选原则",h:"标有分析、评论、观点的，直接跳过",good:"✓ 这里只放快讯、通稿与官方公告",bad:"✗ Opinion、Analysis、专栏已自动滤掉"},
+ {k:"重要提醒",h:"不存在完全零倾向的媒体",good:"✓ 通讯社也有「选哪条新闻」的判断",bad:"✗ 所以别只看一家：换个来源再刷一条"},
+ {k:"分工建议",h:"什么事，去哪看",good:"日常看中央社 · 全球看 Reuters · 谣言跑核查站 · 经济数据看统计局＋财联社",bad:"YouTube 搜索加上 wire report / raw news，避开「深度解析」"}
+];
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const today=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
+const store={get(k,d){try{const v=localStorage.getItem("ff_"+k);return v?JSON.parse(v):d}catch(e){return d}},set(k,v){try{localStorage.setItem("ff_"+k,JSON.stringify(v))}catch(e){}}};
+
+let data=null,list=[],tab="all";
+let lib=[];   // timeless cards: data/library.json, then random Wikipedia articles fetched live
+try{localStorage.removeItem("ff_feed")}catch(e){}   // the news file outgrew localStorage; the service worker keeps the offline copy
+let st=store.get("state",{read:{},saved:{},pref:{},day:"",secs:0,streak:0,last:"",lastVisit:0,combo:0,best:0,total:0,only:[]});
+const prevVisit=st.lastVisit||0;
+// streak: a day counts once the reader finishes 5 cards
+function rollDay(){const t=today();if(st.day!==t){const y=new Date();y.setDate(y.getDate()-1);const yd=y.getFullYear()+"-"+(y.getMonth()+1)+"-"+y.getDate();
+ if(st.last!==yd&&st.last!==t)st.streak=0;st.day=t;st.secs=0;st.todayRead=0;save()}}
+rollDay();
+function save(){st.lastVisit=Math.floor(Date.now()/1000);store.set("state",st)}
+
+function ago(t){if(!t)return"";const s=Date.now()/1000-t;if(s<60)return"刚刚";if(s<3600)return Math.floor(s/60)+" 分钟前";if(s<86400)return Math.floor(s/3600)+" 小时前";return Math.floor(s/86400)+" 天前"}
+function host(u){try{return new URL(u).hostname.replace(/^www\./,"")}catch(e){return""}}
+const EXTRA={wiki:{id:"wiki",name:"维基百科",lang:"zh",topic:"知识库"},paper:{id:"paper",name:"经典论文",lang:"en",topic:"研究"},text:{id:"text",name:"维基文库",lang:"zh",topic:"原典原文"},book:{id:"book",name:"古登堡书库",lang:"en",topic:"公版书全文"}};
+function srcOf(id){return data.sources.find(s=>s.id===id)||EXTRA[id]||{name:id,lang:"en",topic:""}}
+const nameOf=i=>i.pub||srcOf(i.src).name;
+
+function toast(t){const e=$("#toast");e.textContent=t;e.classList.add("show");clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove("show"),1800)}
+
+// keep one hot topic from filling the screen: a story waits if the same topic showed in the last 5 cards
+function spread(arr){const out=[],wait=[];
+ const ok=i=>!i.hot||!out.slice(-5).some(o=>o.hot===i.hot);
+ for(const i of arr){for(let k=0;k<wait.length;k++)if(ok(wait[k])){out.push(wait.splice(k,1)[0]);k--}ok(i)?out.push(i):wait.push(i)}
+ return out.concat(wait)}
+function rank(items){
+ const now=Date.now()/1000;
+ if(tab==="top"){const per={};return items.slice().sort((a,b)=>(b.imp||0)-(a.imp||0)||(b.t||0)-(a.t||0)).filter(i=>!i.hot||(per[i.hot]=(per[i.hot]||0)+1)<=4)}
+ const score=i=>{const age=(now-(i.t||now-86400*2))/3600;return -age/6+((i.imp||5)-5)*1.3+(st.pref[i.src]||0)+(st.read[i.id]?-50:0)};
+ // round-robin by source so the feed never gets stuck on one outlet
+ const by={};items.slice().sort((a,b)=>score(b)-score(a)).forEach(i=>(by[i.src]=by[i.src]||[]).push(i));
+ const keys=Object.keys(by).sort((a,b)=>score(by[b][0])-score(by[a][0]));const out=[];
+ while(keys.some(k=>by[k].length))for(const k of keys){const n=by[k].shift();if(n)out.push(n)}
+ const unread=out.filter(i=>!st.read[i.id]),seen=out.filter(i=>st.read[i.id]);
+ return spread(unread).concat(seen);
+}
+
+// one stream: news leads, with the past and the future woven between
+function shuffle(items,wild){return items.map(i=>[i,(i.imp||5)+Math.random()*wild]).sort((a,b)=>b[1]-a[1]).map(x=>x[0])}
+const GROUP={};[["tw","cna ltn udn pts newtalk twweb"],["mov","labour labouren labornotes pdispatch"],["gov","parl parlen leaders leadersen europarl gov wh"]].forEach(([g,l])=>l.split(" ").forEach(x=>GROUP[x]=g));
+const NEWSBEAT=["world","tw","mov","world","gov","tw","world","mov","tw","gov"];   // Taiwan, movements and governments come round again and again
+function groups(items,order,beat,key){   // rank inside each group, then deal the groups out in a fixed rhythm
+ const g={},out=[];items.forEach(i=>(g[key(i)]=g[key(i)]||[]).push(i));for(const k in g)g[k]=order(g[k]);
+ let k=0;const ks=beat||Object.keys(g).sort(()=>Math.random()-.5);
+ while(ks.some(x=>(g[x]||[]).length)){const q=g[ks[k++%ks.length]];if(q&&q.length)out.push(q.shift())}
+ return out}
+function weave(items){
+ const now=[],past=[],fut=[];items.forEach(i=>(PAST.includes(i.kind)?past:FUTURE.includes(i.kind)?fut:now).push(i));
+ const fresh=a=>a.filter(i=>!st.read[i.id]),t=Date.now()/1000,per={};
+ const lead=now.filter(i=>(i.imp||0)>=8&&!st.read[i.id]&&t-(i.t||0)<129600).sort((a,b)=>b.imp-a.imp).filter(i=>!i.hot||(per[i.hot]=(per[i.hot]||0)+1)<=1).slice(0,8);
+ const L=new Set(lead),N=lead.concat(groups(now.filter(i=>!L.has(i)),rank,NEWSBEAT,i=>GROUP[i.src]||(/^tw\d\d$/.test(i.src)?"tw":"world"))),
+  P=groups(fresh(past),a=>shuffle(a,4),null,i=>i.src),F=groups(fresh(fut),a=>shuffle(a,3),null,i=>i.src);
+ const out=[],beat=[N,N,P,N,N,N,F,N,N,P,N,N];let k=0;
+ while(N.length||P.length||F.length){const q=beat[k++%beat.length];if(q.length)out.push(q.shift())}
+ return out}
+function pick(){
+ if(tab==="saved")return Object.values(st.saved).filter(i=>i&&i.id).reverse();
+ let it=tab==="all"?data.items.concat(lib):data.items;
+ if(st.only.length)it=it.filter(i=>st.only.includes(i.src));
+ if(tab==="top")it=it.filter(i=>(i.imp||0)>=8&&!PAST.includes(i.kind));
+ if(tab==="news")it=it.filter(i=>["新闻","核查"].includes(i.kind||"新闻"));
+ return tab==="all"?weave(it):rank(it);
+}
+
+const ICON={
+ save:'<svg viewBox="0 0 24 24"><path d="M12 21s-7-4.4-9.3-9A5.5 5.5 0 0 1 12 6a5.5 5.5 0 0 1 9.3 6C19 16.6 12 21 12 21z"/></svg>',
+ open:'<svg viewBox="0 0 24 24"><path d="M14 4h6v6M20 4l-9 9M18 14v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V7a1 1 0 0 1 1-1h5"/></svg>',
+ list:'<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+ copy:'<svg viewBox="0 0 24 24"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>',
+ me:'<svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg>'};
+
+function card(i,n){
+ const s=srcOf(i.src),c=color(i.src),k=i.kind||"新闻",also=i.also||[],isNew=i.t&&i.t>prevVisit&&prevVisit>0&&!st.read[i.id];
+ const PROV={"一手":"一手来源","报道":"媒体报道","转述":"二手转述","匿名":"匿名消息源","未证实":"未证实","原著全文":"原著全文"},prov=i.prov||(i.src==="paper"?"一手":i.src==="wiki"?"转述":"");
+ const verify=(prov?`<span class="pill prov${prov}">${PROV[prov]}</span>`:"")+(also.length?`<span class="pill ok">✓ ${also.length+1} 家在报</span>`:prov==="报道"&&!i.heat?`<span class="pill q">只有一家</span>`:"");
+ const check=i.check?`<a class="check" href="${esc(i.check.link)}" target="_blank" rel="noopener">核查机构查过相关说法（${esc(i.check.by)}）：${esc(i.check.title)}</a>`:(prov==="未证实"||prov==="匿名")&&!i.note?`<p class="note">${prov==="匿名"?"媒体引用了没有具名的人，等官方或当事人证实。":"还没有证实，先别当真。"}</p>`:"";
+ const pts=P(i).length?`<b>${k==="原典"?"原文":"重点"}</b><ul>${P(i).map((p,n)=>`<li>${i.links?`<a href="${esc(i.links[n])}" target="_blank" rel="noopener">${esc(p)}</a>`:esc(p)}</li>`).join("")}</ul>${i.note?`<p class="note">${esc(i.note)}</p>`:""}`:"";
+ const nums=(i.nums||[]).length?`<b>数据</b><div class="nums">${i.nums.map(x=>`<span>${esc(x)}</span>`).join("")}</div>`:"";
+ const aiSec=i.ai&&Object.keys(i.ai).length?`<details class="ai"><summary>AI 解读：${Object.keys(i.ai).map(esc).join(" · ")}（观点，非纯事实）</summary>${Object.entries(i.ai).map(([k,v])=>`<p><b>${esc(k)}</b>${esc(v)}</p>`).join("")}${i.origin?`<p class="from">线索来源：${esc(i.origin)}</p>`:""}</details>`:"";
+ const subj=(i.subj||[]).length&&k==="新闻"?`<div class="sub">注意主观词：${i.subj.map(esc).join("、")}</div>`:"";
+ const tr=i.title_zh?`<details class="orig"><summary>看英文原句</summary><p>${esc(i.title)}</p>${i.points.map(p=>`<p>${esc(p)}</p>`).join("")}</details>`:"";
+ const body=pts||nums?pts+nums:`<p class="none">这条快讯暂无摘要。点下方「看原文」读全文。</p>`;
+ return `<section class="card" style="--c:${c}" data-i="${n}" data-id="${esc(i.id)}">
+ <div class="big" aria-hidden="true">${esc(nameOf(i))}</div>
+ <div class="meta"><span class="kind k${esc(k)}">${esc(k)}</span><span class="src">${esc(nameOf(i))}</span>${isNew?'<span class="pill new">新</span>':""}${i.when||i.t?`<span class="pill">${esc(i.when||ago(i.t))}</span>`:""}${verify}${i.heat?`<span class="pill ok">热门话题</span>`:""}${(i.imp||0)>=8?`<span class="pill hot">重要 ${i.imp.toFixed(1)}</span>`:""}${i.score?`<span class="pill">AI 摘要</span>`:i.title_zh?`<span class="pill">机翻</span>`:""}</div>
+ <h2><a href="${esc(i.link)}" target="_blank" rel="noopener" data-act="open">${esc(T(i))}</a></h2>
+ <div class="ol">${body}${check}${aiSec}${subj}${tr}</div>
+ <a class="go" href="${esc(i.link)}" target="_blank" rel="noopener" data-act="open">看原文<small>${esc(host(i.link))}</small><span aria-hidden="true">›</span></a>
+ <div class="rail">
+  <button data-act="save" class="${st.saved[i.id]?"on":""}" aria-label="收藏"><span class="ic">${ICON.save}</span>收藏</button>
+  <button data-act="outline" aria-label="大纲与搜索"><span class="ic">${ICON.list}</span>搜索</button>
+  <button data-act="copy" aria-label="复制链接"><span class="ic">${ICON.copy}</span>复制</button>
+  <button data-act="me" aria-label="我的"><span class="ic">${ICON.me}</span>我的</button>
+ </div></section>`;
+}
+function ruleCard(r){return `<section class="card rule" style="--c:#ff2d55"><div class="k">${esc(r.k)}</div><h2>${esc(r.h)}</h2><div class="good">${esc(r.good)}</div><div class="bad">${esc(r.bad)}</div></section>`}
+
+// cards are added in batches as the reader nears the end, so 1000+ items stay smooth on phones
+let shown=0,wildDone=false,wildBusy=false,wildMiss=0;const BATCH=30;
+function endCard(){return `<section class="card end"><h2>${list.length?"这里刷完了":"这里还空着"}</h2><p style="color:var(--dim)">${tab==="saved"?"双击任一张卡就能收藏。":tab==="all"?"现在连不上维基百科，所以先到这里。正式版会一直往下接。":"切到「全部」，那里没有尽头。"}</p><button id="again">${tab==="all"?"重新洗牌":"去刷「全部」"}</button></section>`}
+function more(upTo){
+ const end=Math.min(list.length,upTo),parts=[];
+ for(let n=shown;n<end;n++){parts.push(card(list[n],n));if(n%30===29)parts.push(ruleCard(RULES[Math.floor(n/30)%RULES.length]))}
+ shown=Math.max(shown,end);
+ const f=$("#feed");
+ if(shown>=list.length&&(tab!=="all"||wildDone)&&!f.querySelector(".end"))parts.push(endCard());
+ if(parts.length){const tmp=document.createElement("div");tmp.innerHTML=parts.join("");[...tmp.children].forEach(c=>{f.appendChild(c);io.observe(c)})}
+ if(tab==="all"&&list.length-shown<60)wild();
+}
+// 刷不完: when the prepared cards run low, pull random articles straight from Chinese Wikipedia
+async function wild(){
+ if(wildBusy||wildDone)return;wildBusy=true;const mine=list;
+ try{
+  const r=await fetch("https://zh.wikipedia.org/w/api.php?action=query&format=json&formatversion=2&origin=*&generator=random&grnnamespace=0&grnlimit=20&prop=extracts|info&inprop=varianttitles&exintro=1&explaintext=1&exlimit=20&variant=zh-cn");
+  if(!r.ok)throw new Error(r.status);
+  const have=new Set(lib.map(i=>i.id)),got=((await r.json()).query.pages||[]).map(p=>{
+   const x=(p.extract||"").replace(/\s+/g," ").replace(/（[^（）]{0,160}）|\([^()]{0,160}\)/g,"").trim(),pts=(x.match(/[^。！？]+[。！？]?/g)||[]).map(s=>s.trim()).filter(s=>s.length>8).slice(0,3);
+   return x.length<50||!pts.length||/可以指|可能指|消歧/.test(x.slice(0,60))?null:{id:"w"+p.pageid,src:"wiki",kind:"知识",title:(p.varianttitles||{})["zh-cn"]||p.title,points:pts,link:"https://zh.wikipedia.org/zh-cn/"+encodeURIComponent(p.title.replace(/ /g,"_")),imp:3}
+  }).filter(i=>i&&!have.has(i.id)&&!st.read[i.id]);
+  lib.push(...got);if(mine===list)list.push(...got);
+ wildMiss=0}catch(e){if(++wildMiss>2)wildDone=true;else await new Promise(r=>setTimeout(r,4000*wildMiss))}
+ wildBusy=false;if(mine===list){more(shown+(cur&&+cur.dataset.i>shown-12?BATCH:0));updateHud()}
+}
+function render(){
+ list=pick();shown=0;
+ $("#feed").innerHTML="";
+ $("#feed").scrollTop=0;
+ more(BATCH);
+ updateHud();
+}
+
+// reading: a card counts as read after 2.5s on screen; dwell time teaches the 推荐 order
+let cur=null,since=0;const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting&&e.intersectionRatio>.6)enter(e.target)},{threshold:[.6]});
+function leave(){if(!cur||!cur.dataset.id)return;const sec=(Date.now()-since)/1000,i=list[+cur.dataset.i];if(!i)return;
+ const p=st.pref[i.src]||0;st.pref[i.src]=Math.max(-2,Math.min(4,p+(sec>6?.3:sec<1.2?-.1:0)));
+ if(sec>=2.5&&!st.read[i.id]){st.read[i.id]=Math.floor(Date.now()/1000);st.todayRead=(st.todayRead||0)+1;st.total=(st.total||0)+1;st.combo=(st.combo||0)+1;st.best=Math.max(st.best||0,st.combo);
+  if(st.todayRead===5&&st.last!==today()){st.streak=(st.streak||0)+1;st.last=today();toast(`连续 ${st.streak} 天！今天已解锁`)}
+  else if([10,25,50,100].includes(st.combo))toast(`连读 ${st.combo} 条，脑子在变清楚`)}
+ save();updateHud()}
+function enter(el){if(cur===el)return;leave();cur=el;since=Date.now();const n=+el.dataset.i;if(!isNaN(n)&&n>shown-12)more(shown+BATCH);updateHud()}
+setInterval(()=>{if(document.visibilityState==="visible"){rollDay();const before=st.secs;st.secs=(st.secs||0)+5;if(before<900&&st.secs>=900)toast("今日 15 分钟达成 ✓");if(st.secs%30===0)save();updateHud()}},5000);
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="hidden")leave();else since=Date.now()});
+
+function updateHud(){
+ const m=Math.floor((st.secs||0)/60),f=Math.min(1,(st.secs||0)/900);
+ $("#ringArc").style.strokeDashoffset=113.1*(1-f);$("#ringArc").style.stroke=f>=1?"#2fd27a":"#ff2d55";$("#ringTxt").textContent=m+"'";
+ $("#streak").textContent=st.streak||0;
+ const n=list.length;let i=cur?+cur.dataset.i:0;if(isNaN(i)){if(!cur.classList.contains("end"))return;i=n-1}
+ $("#count").textContent=n?(tab==="all"?`第 ${i+1} 条`:`${i+1} / ${n}`)+` · 更新于 ${ago(data.updated)}`:"";
+ $("#bar").style.width=n&&!isNaN(i)?((i+1)/n*100)+"%":"100%";
+}
+
+function openSheet(id){
+ if(id==="outline"){$("#olq").value="";outline("")}
+ if(id==="me"){
+  $("#stats").innerHTML=[[st.streak||0,"连续天数"],[Math.floor((st.secs||0)/60)+"'","今日阅读"],[st.todayRead||0,"今日已读"],[st.best||0,"最长连读"],[st.total||0,"累计已读"],[Object.keys(st.saved).length,"收藏"]].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join("");
+  $("#srcChips").innerHTML=data.sources.filter(s=>s.n).map(s=>`<button style="--c:${color(s.id)}" data-src="${s.id}" aria-pressed="${st.only.includes(s.id)}">${esc(s.name)} <small>${s.n}</small></button>`).join("");
+  const sv=Object.values(st.saved).filter(i=>i&&i.id).reverse();
+  $("#saved").innerHTML=sv.length?sv.map(i=>`<a class="row" href="${esc(i.link)}" target="_blank" rel="noopener"><em>${esc(i.kind||"新闻")}</em><span>${esc(T(i))}</span></a>`).join(""):'<p class="lead">双击新闻就能收藏。</p>';
+ }
+ $("#"+id).classList.add("open");
+}
+const when=i=>i.when||ago(i.t).replace(" 分钟前","分").replace(" 小时前","时").replace(" 天前","天");
+let found=[],t2s=null;
+fetch("data/t2s.txt").then(r=>r.ok?r.text():"").then(x=>{const [a,b]=x.split("\n");if(b){const p=[...a],q=[...b];t2s=new Map(p.map((c,n)=>[c,q[n]]))}}).catch(()=>{});
+const ALIAS=[["川普","特朗普","trump"],["习近平","xi jinping"],["普京","普丁","普亭","putin"],["泽连斯基","泽伦斯基","zelensk"],["内塔尼亚胡","纳坦雅胡","netanyahu"],["马克龙","马克宏","macron"],
+ ["马斯克","musk"],["万斯","范斯"],["朝鲜","北韩"],["纽西兰","新西兰"],["议会","国会","立法院"],["罢工","大罢工","strike"],["游行","示威"],["导弹","飞弹"],["人工智能","人工智慧"],["网络","网路"]];
+const norm=s=>{s=s.toLowerCase();return t2s?s.replace(/[\u4e00-\u9fff]/g,c=>t2s.get(c)||c):s};   // 繁體 and 简体 find each other
+
+function outline(q){
+ q=norm(q.trim());const all=[...new Map((q?list.concat(data.items,lib):list).map(i=>[i.id,i])).values()];
+ const ws=q.split(/\s+/).map(w=>ALIAS.find(a=>a.includes(w))||[w]),has=t=>ws.every(a=>a.some(w=>t.includes(w)));   // several words must all match
+ const hit=q?all.filter(i=>has(norm(T(i)+" "+i.title+" "+P(i).join(" ")+" "+nameOf(i)+" "+srcOf(i.src).topic))):all;
+ $("#olLead").textContent=q?`找到 ${hit.length} 条`:`这里有 ${all.length} 条 · ${data.sources.filter(s=>s.n).length} 组来源 · 更新于 ${ago(data.updated)}`;
+ found=[];const groups={};hit.forEach(i=>(groups[i.src]=groups[i.src]||[]).push(i));
+ $("#olBody").innerHTML=Object.entries(groups).map(([k,rows])=>`<div class="grp" style="--c:${color(k)}"><i></i>${esc(srcOf(k).name)} <small>${esc(srcOf(k).topic)} · ${rows.length}</small></div>`+
+  rows.slice(0,q?40:8).map(i=>`<button class="row ${st.read[i.id]?"read":""}" data-go="${found.push(i)-1}"><em>${esc((i.t&&!i.when?when(i):"")||i.kind||"")}</em><span>${esc(T(i))}</span>${(i.also||[]).length?'<span class="v">✓</span>':""}</button>`).join("")).join("");
+ const u=encodeURIComponent(q);$("#find").hidden=!q;
+ if(q)$("#find").innerHTML=`<a href="https://zh.wikipedia.org/w/index.php?variant=zh-cn&search=${u}" target="_blank" rel="noopener">查维基百科</a><a href="https://www.bing.com/news/search?q=${u}" target="_blank" rel="noopener">查全网新闻</a>`;
+}
+// show a searched item next, without drawing everything before it
+function jump(i){
+ let n=list.indexOf(i);
+ if(n<0||n>=shown){if(n>=0)list.splice(n,1);n=shown;list.splice(n,0,i);more(n+1)}
+ const el=document.querySelector(`.card[data-i="${n}"]`);el&&el.scrollIntoView();more(n+12)}
+let olT=0;document.addEventListener("input",e=>{if(e.target.id==="olq"){clearTimeout(olT);olT=setTimeout(()=>outline(e.target.value),200)}});
+function closeSheets(){document.querySelectorAll(".sheet.open").forEach(s=>s.classList.remove("open"))}
+
+function toggleSave(el,x,y){const i=list[+el.dataset.i];if(!i)return;
+ if(st.saved[i.id]&&x==null){delete st.saved[i.id]}else{st.saved[i.id]=i;if(x!=null){const h=document.createElement("div");h.className="heart";h.style.left=x+"px";h.style.top=y+"px";h.innerHTML=ICON.save.replace("<svg","<svg");el.appendChild(h);setTimeout(()=>h.remove(),800)}}
+ el.querySelector('[data-act=save]').classList.toggle("on",!!st.saved[i.id]);save()}
+
+let lastTap=0;
+document.addEventListener("click",e=>{
+ const t=e.target.closest("[data-act],[data-go],[data-src],[data-close],#again,#streakBtn,#ringBtn");
+ if(e.target.classList.contains("sheet")){closeSheets();return}
+ if(!t){const c=e.target.closest(".card[data-id]");if(c&&!e.target.closest("a,.ol")){const now=Date.now();if(now-lastTap<320){const r=c.getBoundingClientRect();toggleSave(c,e.clientX-r.left,e.clientY-r.top)}lastTap=now}return}
+ if(t.id==="again"){tab="all";wildDone=false;store.set("tab",tab);cur=null;render();return}
+ if(t.dataset.close!=null){closeSheets();return}
+ if(t.dataset.go){closeSheets();jump(found[+t.dataset.go]);return}
+ if(t.dataset.src){const s=t.dataset.src;st.only=st.only.includes(s)?st.only.filter(x=>x!==s):st.only.concat(s);save();t.setAttribute("aria-pressed",st.only.includes(s));render();openSheet("me");return}
+ if(t.id==="streakBtn"||t.id==="ringBtn"){openSheet("me");return}
+ const c=t.closest(".card"),a=t.dataset.act;
+ if(a==="save")toggleSave(c);
+ if(a==="outline")openSheet("outline");
+ if(a==="me")openSheet("me");
+ if(a==="open"){const i=list[+c.dataset.i];if(i&&!st.read[i.id]){st.read[i.id]=Math.floor(Date.now()/1000);save()}}
+ if(a==="copy"){const i=list[+c.dataset.i];navigator.clipboard?.writeText(T(i)+"\n"+i.link).then(()=>toast("已复制标题和链接"),()=>toast("无法复制"))}
+});
+document.addEventListener("keydown",e=>{if(e.key==="Escape")closeSheets();if(["ArrowDown","j"," "].includes(e.key)||["ArrowUp","k"].includes(e.key)){if(document.querySelector(".sheet.open"))return;e.preventDefault();const f=$("#feed");f.scrollBy({top:(["ArrowUp","k"].includes(e.key)?-1:1)*f.clientHeight,behavior:"smooth"})}});
+
+// 打开就刷新: fetch on open, whenever the app comes back to the screen, and every 3 minutes while open
+let lastFetch=0,pending=null;
+async function getFeed(){const r=await fetch("data/feed.json?"+Date.now(),{cache:"no-store"});if(!r.ok)throw new Error(r.status);return r.json()}
+async function load(){
+ try{data=await getFeed();lastFetch=Date.now()}catch(e){}
+ if(!data){$("#load").innerHTML="<div><b>载入失败</b>请检查网络后重新打开。</div>";return}
+ // forget read marks older than a week so storage stays small
+ const wk=Date.now()/1000-7*86400;for(const k in st.read)if(st.read[k]<wk&&!/^[wpsb]\w?\d/.test(k))delete st.read[k];
+ data.items.forEach(i=>{if(st.saved[i.id]===1)st.saved[i.id]=i});   // older versions saved only a mark
+ try{const r=await fetch("data/library.json");if(r.ok)lib=(await r.json()).items}catch(e){}
+ render();
+}
+async function refresh(manual){
+ if(!data)return load();
+ const b=$("#refreshBtn");b.classList.add("spin");
+ try{
+  const nd=await getFeed();lastFetch=Date.now();
+  if(nd.updated>data.updated){
+   const old=new Set(data.items.map(i=>i.id)),fresh=nd.items.filter(i=>!old.has(i.id)).length;
+   const atTop=!cur||+cur.dataset.i<1;
+   if(atTop||manual){data=nd;leave();cur=null;render();toast(fresh?`更新了 ${fresh} 条`:"已是最新")}
+   else{pending=nd;$("#fresh").textContent=`↑ ${fresh||"有"} 条新内容，点这里看`;$("#fresh").classList.add("show")}
+  }else if(manual)toast("已是最新 · "+ago(data.updated)+"更新");
+ }catch(e){if(manual)toast("刷新失败，稍后再试")}
+ b.classList.remove("spin");updateHud();
+}
+$("#refreshBtn").addEventListener("click",()=>refresh(true));
+$("#ask").addEventListener("click",()=>{openSheet("outline");$("#olq").focus()});
+$("#fresh").addEventListener("click",()=>{if(pending){data=pending;pending=null;leave();cur=null;render()}$("#fresh").classList.remove("show")});
+document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible"&&Date.now()-lastFetch>20000)refresh()});
+addEventListener("focus",()=>{if(Date.now()-lastFetch>20000)refresh()});
+setInterval(()=>{if(document.visibilityState==="visible")refresh()},180000);
+load();
+if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
+}
+</script>
+</body>
+</html>
