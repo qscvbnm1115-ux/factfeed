@@ -32,6 +32,7 @@ jobs:
             data/translations.json
             data/articles.json
             data/pool.json
+            data/twse.json
           key: data-v2-${{ github.run_id }}
           restore-keys: data-v2-
       - name: Fetch feeds

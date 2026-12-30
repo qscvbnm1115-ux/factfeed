@@ -6,6 +6,7 @@ import time
 import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 ZH = """股市 收盘|A股 涨停|A股 资金 主力|北向资金|港股 恒指|美股 纳斯达克|英伟达 股价|特斯拉 股价|苹果 股价|日股 日经|韩股 KOSPI|印度股市|欧洲股市|财报 净利润|业绩预告|分红 派息|股票回购|大股东 减持|停牌 复牌|退市|IPO 上市|新股 申购|
 券商 研报 评级|机构 目标价|基金 净值|公募基金|私募 基金|ETF 资金流入|指数基金 定投|养老金 投资|主权财富基金|巴菲特 伯克希尔|桥水 达利欧|高盛 观点|摩根大通 预测|木头姐 方舟|对冲基金 持仓|做空 报告|内幕交易 处罚|操纵股价|证监会 处罚|庞氏骗局|
@@ -163,12 +164,32 @@ def coins(get, now):
     return out
 
 
+TWSE_SAVED = Path(__file__).resolve().parent.parent / "data" / "twse.json"
+
+
 def twse(get, now):
-    api = "https://openapi.twse.com.tw/v1/"
+    """Taiwan's exchange is slow to answer from abroad: ask for each table twice, and fall back on the last good copy (prices carry their own date)."""
+    try:
+        saved = json.loads(TWSE_SAVED.read_text(encoding="utf-8"))
+    except Exception:
+        saved = {}
+
+    def ask(path):
+        for wait in (25, 50):
+            try:
+                rows = json.loads(get("https://openapi.twse.com.tw/v1/" + path, wait))
+                if rows:
+                    return path, rows
+            except Exception as e:
+                print(f"  twse {path}: {type(e).__name__} {str(e)[:70]}", file=sys.stderr)
+        return path, saved.get(path) or []
+    with ThreadPoolExecutor(3) as ex:
+        data = dict(ex.map(ask, ("exchangeReport/STOCK_DAY_ALL", "exchangeReport/MI_INDEX", "opendata/t187ap04_L")))
+    TWSE_SAVED.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     f = lambda x: float(str(x).replace(",", "") or 0)
     out = []
     rows = []
-    for r in json.loads(get(api + "exchangeReport/STOCK_DAY_ALL", 30)):
+    for r in data["exchangeReport/STOCK_DAY_ALL"]:
         try:
             p, d = f(r["ClosingPrice"]), f(r["Change"])
             if p > d and f(r["TradeValue"]) > 5e7:
@@ -185,7 +206,7 @@ def twse(get, now):
             lead = [("成交金额前三：" + "、".join(f"{r[0]}（{r[3] / 1e8:,.0f} 亿元）" for r in rs[:3]) if "金额" in t else "前三：" + "、".join(f"{r[0]} {r[2]:+.1f}%" for r in rs[:3])) + "。只算当天成交超过五千万元的股票。"]
             c = board(f"{t}：{rs[0][0]}、{rs[1][0]}、{rs[2][0]}", show(rs), link + "?" + urllib.parse.quote(t), now, 6.8, lead=lead)
             out.append({**c, "when": day + " 收盘", "name": t, "prov": "一手"})
-    idx = {r["指數"]: r for r in json.loads(get(api + "exchangeReport/MI_INDEX", 30))}
+    idx = {r["指數"]: r for r in data["exchangeReport/MI_INDEX"]}
     rows = []
     for k in "發行量加權股價指數 臺灣50指數 臺灣公司治理100指數 臺灣高股息指數 半導體類指數 電子工業類指數 電腦及週邊設備類指數 電子零組件類指數 通信網路類指數 金融保險類指數 航運類指數 鋼鐵類指數 塑膠類指數 食品類指數 生技醫療類指數 建材營造類指數 觀光餐旅類指數 汽車類指數 綠能環保類指數 紡織纖維類指數".split():
         r = idx.get(k)
@@ -197,7 +218,7 @@ def twse(get, now):
         c = board(f"台股大盘 {rows[0][1]} 点，{'涨' if rows[0][2] >= 0 else '跌'} {abs(rows[0][2]):.2f}%", rows, "https://www.twse.com.tw/zh/indices/", now, 8.0)
         out.append({**c, "when": f"{int(d[:-4]) + 1911}-{d[-4:-2]}-{d[-2:]} 收盘", "name": "台股大盘和各行业", "prov": "一手"})
     news = 0
-    for r in json.loads(get(api + "opendata/t187ap04_L", 30)):
+    for r in data["opendata/t187ap04_L"]:
         r = {k.strip(): (v or "").strip() for k, v in r.items()}
         subj, body = re.sub(r"\s+", "", r.get("主旨", "")), r.get("說明", "")
         # numbered form fields: keep the ones with an answer
