@@ -61,6 +61,7 @@ SOURCES = [
     dict(id="stats", name="国家统计局", lang="zh", topic="统计数据", feeds=[
         "stats:https://www.stats.gov.cn/sj/zxfb/", "stats:https://www.stats.gov.cn/sj/zxfb/index_1.html"]),
 ]
+import enrich
 import sources as more  # noqa: E402  (world media, whole-web search, forecasts, trends)
 SOURCES += more.rss(bing_web)
 TIER = {"reuters": 5.5, "ap": 5.5, "cna": 5, "xinhua": 5, "bloomberg": 5, "cls": 4.5, "stats": 5.5,
@@ -72,7 +73,7 @@ BIG = re.compile(r"(地震|海嘯|海啸|颱風|台风|爆炸|空襲|空袭|戰�
 
 FORECAST = re.compile(r"预测|预计|预期|展望|前景|趋势|未来|有望|或将|料将|将达|民调|看涨|看跌|forecast|outlook|predict|project(?:ed|ion)|expect|"
                       r"poll|future|by 20[3-9]\d|will ", re.I)
-WEB = ("webzh", "weben", "futzh", "futen", "twweb", "labour", "labouren", "parl", "parlen", "leaders", "leadersen", *(f"tw{n:02d}" for n in range(22)))   # cards from many publishers: show the publisher, not the query
+WEB = ("webzh", "weben", "futzh", "futen", "sweep", "twweb", "labour", "labouren", "parl", "parlen", "leaders", "leadersen", *(f"tw{n:02d}" for n in range(22)))   # cards from many publishers: show the publisher, not the query
 OPINION = re.compile(
     r"(分析|評論|评论|觀點|观点|社論|社论|專欄|专栏|解讀|解读|時評|时评|快評|快评|深度|"
     r"\bopinion\b|\banalysis\b|\bcommentary\b|\bcolumn\b|\beditorial\b|breakingviews|"
@@ -95,6 +96,7 @@ def get(url, timeout=20):
 
 def clean(s):
     s = html.unescape(re.sub(r"<[^>]+>", " ", s or ""))
+    s = re.sub(r"\*\*|__|(?:^|\s)#{1,4}\s|(?:^|\s)>\s|^\s*原标题[：:]|正文内容\s", " ", s)     # markdown and page furniture
     return re.sub(r"\s+", " ", s).strip()
 
 
@@ -157,7 +159,17 @@ def parse_feed(raw, src):
             # "Headline - Reuters": drop the outlet suffix; the description only repeats the title
             title = re.sub(r"\s+[-–|]\s+[^-–|]{2,40}$", "", title)
             desc = ""
-        out.append(dict(title=title, link=link, summary=clean(clean(desc)), date=date, pub=clean(text(it, "Source"))))
+        img = ""
+        for e in it.iter():            # media:thumbnail, media:content, enclosure, <image>, News:Image
+            n = tag(e)
+            if n in ("thumbnail", "enclosure") or (n == "content" and e.get("url")):
+                if n == "thumbnail" or "image" in (e.get("type") or e.get("medium") or "image"):
+                    img = e.get("url") or img
+            elif n == "ImageMaxWidth" and (e.text or "").isdigit() and int(e.text) < 420:
+                img = ""             # a logo or a thumbnail, not a photo
+            elif n.lower() == "image" and (e.text or "").strip().startswith("http"):
+                img = e.text.strip()
+        out.append(dict(title=title, link=link, summary=clean(clean(desc)), date=date, pub=clean(text(it, "Source")), img=enrich.pic(img)))
     return out
 
 
@@ -274,7 +286,7 @@ def sentences(s):
 
 
 def outline(item):
-    """Turn a summary into the outline card: up to three key lines plus the numbers in it."""
+    """Turn a summary into the outline card: up to six key lines plus the numbers in it."""
     s = re.sub(r"\s*(\.\.\.|…)$", "…", re.sub(r"\s*The post .{5,200} (?:first )?appeared first on .*$|\s*The post .{5,200} first appeared on .*$", "", item["summary"]))
     if s.startswith(item["title"]):
         s = s[len(item["title"]):].strip(" ：:-—")
@@ -282,8 +294,8 @@ def outline(item):
     for p in sentences(s):
         if p == item["title"] or p in pts:
             continue
-        pts.append(p if len(p) <= 180 else p[:178] + "…")
-        if len(pts) == 3:
+        pts.append(p if len(p) <= 420 else p[:418] + "…")
+        if len(pts) == 6:
             break
     nums = []
     for n in NUM.findall(item["title"] + " " + s):
@@ -352,7 +364,7 @@ def translate_lines(need, budget=600):
     return out
 
 
-def add_translations(items, langs):
+def add_translations(items, langs, prune=True):
     """Translate English cards in batches; lines already translated in earlier runs come from the cache."""
     try:
         cache = json.loads(CACHE.read_text(encoding="utf-8"))
@@ -360,13 +372,18 @@ def add_translations(items, langs):
         cache = {}
     todo = [i for i in items if langs[i["src"]] == "en"]
     todo.sort(key=lambda i: -(i.get("imp") or TIER.get(i["src"], 5)))
-    need = list(dict.fromkeys(l for i in todo for l in [i["title"]] + i["points"] if l not in cache))
-    cache.update(translate_lines(need, budget=240))
+    lines = lambda i: [i["title"], *i["points"], *i.get("body", [])]
+    need = list(dict.fromkeys(l for i in todo for l in lines(i) if l not in cache))
+    cache.update(translate_lines(need, budget=230))
     for i in todo:
         if i["title"] in cache:
             i["title_zh"] = fix_zh(i["title"], cache[i["title"]])
             i["points_zh"] = [fix_zh(p, cache.get(p, p)) for p in i["points"]]
-    keep = {l for i in todo for l in [i["title"]] + i["points"]}
+        if i.get("body"):
+            i["body_zh"] = [fix_zh(p, cache[p]) for p in i["body"] if p in cache]
+            if len(i["body_zh"]) < len(i["body"]) * 0.6:
+                del i["body_zh"], i["body"]      # not translated yet: the next run picks it up
+    keep = {l for i in todo for l in lines(i)} if prune else cache.keys()
     CACHE.write_text(json.dumps({k: v for k, v in cache.items() if k in keep}, ensure_ascii=False), encoding="utf-8")
     print(f"translated {sum('title_zh' in i for i in todo)}/{len(todo)} English items "
           f"({len(need)} new lines)", file=sys.stderr)
@@ -473,6 +490,72 @@ def cross_check(items, names):
     return [i for n, i in enumerate(items) if n not in gone]
 
 
+POOL = OUT.parent / "pool.json"
+
+
+def pooled(items, now, days=5, most=3500):
+    """Whole-web finds from earlier runs, so the feed keeps growing instead of only showing the latest search page."""
+    try:
+        old = json.loads(POOL.read_text(encoding="utf-8"))
+    except Exception:
+        old = []
+    have, t = {i["link"] for i in items}, now.timestamp()
+    keep = [i for i in old if i["link"] not in have and t - (i.get("t") or 0) < days * 86400]
+    pool = [i for i in items if i["src"] in WEB] + keep
+    pool.sort(key=lambda i: -(i.get("t") or 0))
+    pool = pool[:most]
+    POOL.write_text(json.dumps([{k: v for k, v in i.items() if k not in ("nums", "subj")} | {"nums": i["nums"], "subj": i["subj"]} for i in pool],
+                               ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    back = {i["link"] for i in pool}
+    print(f"pool: {len(pool)} whole-web items, {len(keep)} from earlier runs", file=sys.stderr)
+    return [i for i in keep if i["link"] in back]
+
+
+def related(items):
+    """rel[]: up to four other cards on the same story or subject, judged by the rarer words two headlines share."""
+    toks = [tokens((i.get("title_zh") or i["title"]).translate(T2S)) for i in items]
+    index = {}
+    for n, t in enumerate(toks):
+        for k in t:
+            index.setdefault(k, []).append(n)
+    weight = {k: math.log(len(items) / len(v)) for k, v in index.items()}
+    for a, i in enumerate(items):
+        score = {}
+        for k in toks[a]:
+            if len(index[k]) < 250:
+                for b in index[k]:
+                    if b != a and items[b]["title"] != i["title"]:
+                        score.setdefault(b, []).append(weight[k])
+        best = sorted(((sum(w), b) for b, w in score.items() if len(w) >= 2 and sum(w) > 9), reverse=True)[:4]
+        if best:
+            i["rel"] = [items[b]["id"] for _, b in best]
+
+
+SHARDS = 48
+
+
+def write_feed(items, sources):
+    """feed.json carries what the list and search need; the long text sits in data/b/N.json and loads as the reader gets near."""
+    shelf, slim = [{} for _ in range(SHARDS)], []
+    for i in items:
+        s = int(hashlib.sha1(i["id"].encode()).hexdigest()[:4], 16) % SHARDS
+        body = i.get("body_zh") or i.get("body")
+        orig = {"b": body, "o": i["points"] if i.get("title_zh") else None, "ai": i.get("ai"), "from": i.get("origin"), "links": i.get("links")}
+        shelf[s][i["id"]] = {k: v for k, v in orig.items() if v}
+        j = {k: v for k, v in i.items() if k not in ("summary", "body", "body_zh", "points_zh", "ai", "origin", "links", "subj") and v not in (None, [], "", False)}
+        j["points"] = i.get("points_zh") or i["points"]
+        if body:
+            j["n"] = sum(map(len, body))
+        j["s"] = s
+        slim.append(j)
+    now, dump = int(time.time()), lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
+    (OUT.parent / "b").mkdir(parents=True, exist_ok=True)
+    for n, o in enumerate(shelf):
+        (OUT.parent / "b" / f"{n}.json").write_text(dump(o), encoding="utf-8")
+    OUT.write_text(dump(dict(updated=now, sources=sources, items=slim)), encoding="utf-8")
+    (OUT.parent / "version.json").write_text(dump(dict(updated=now)), encoding="utf-8")
+
+
 def main():
     now = datetime.now(timezone.utc)
     items, status = [], {}
@@ -555,12 +638,15 @@ def main():
             pts, nums, subj = outline(r)
             items.append(dict(
                 id=src["id"] + "-" + hashlib.sha1((r["link"] or r["title"]).encode()).hexdigest()[:10],
-                src=src["id"], title=r["title"], link=r["link"], summary=r["summary"][:600],
+                src=src["id"], title=r["title"], link=r["link"], summary=r["summary"][:900],
                 points=pts, nums=nums, subj=subj,
                 t=int(r["date"].timestamp()) if r["date"] else None,
                 kind=r.get("kind") or ("核查" if src["id"] in ("snopes", "politifact") else "新闻"),
+                **({"img": r["img"]} if r.get("img") else {}),
                 **({"pub": r["pub"]} if r.get("pub") and src["id"] in WEB else {}),
                 **({k: r[k] for k in ("score", "ai", "tags", "origin")} if "score" in r else {})))
+
+    items += pooled(items, now)
 
     for c in more.apis(get, now):
         c["id"] = c["src"] + "-" + hashlib.sha1((c["link"] + c["title"]).encode()).hexdigest()[:10]
@@ -569,7 +655,7 @@ def main():
     all_sources = SOURCES + more.API_SOURCES
 
     t0 = time.time()
-    add_translations(items, {s["id"]: s["lang"] for s in all_sources})
+    add_translations(items, {s["id"]: s["lang"] for s in all_sources}, prune=False)
     print(f"translation took {time.time() - t0:.0f}s", file=sys.stderr)
 
     items = cross_check(items, {x["id"]: x["name"] for x in all_sources})
@@ -599,9 +685,10 @@ def main():
 
 
     sources = [dict(id=s["id"], name=s["name"], lang=s["lang"], topic=s["topic"], n=status.get(s["id"], 0)) for s in all_sources]
-    OUT.parent.mkdir(parents=True, exist_ok=True)
-    OUT.write_text(json.dumps(dict(updated=int(time.time()), sources=sources, items=items),
-                              ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    enrich.run(items, get)
+    add_translations(items, {s["id"]: s["lang"] for s in all_sources})
+    related(items)
+    write_feed(items, sources)
     print(f"wrote {len(items)} items to {OUT}", file=sys.stderr)
     if not items:
         sys.exit(1)

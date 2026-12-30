@@ -65,6 +65,25 @@ CAPS = {"udn": 130, "newtalk": 60, "ltn": 70}
 TW = ("台北 新北 桃園 台中 台南 高雄 基隆 新竹 苗栗 彰化 南投 雲林 嘉義 屏東 宜蘭 花蓮 台東 澎湖 金門 馬祖 立法院 行政院 總統府 賴清德 國民黨 民進黨 民眾黨 "
       "兩岸 台積電 台股 勞動部 工會 抗議 陳情 環保 原住民 移工 健保 詐騙 房價 國防 食安 颱風 地震 捷運 台鐵 夜市 藝人 棒球").split()
 COUNTIES = ("台北市 新北市 桃園市 台中市 台南市 高雄市 基隆市 新竹市 新竹縣 苗栗縣 彰化縣 南投縣 雲林縣 嘉義市 嘉義縣 屏東縣 宜蘭縣 花蓮縣 台東縣 澎湖縣 金門縣 連江縣").split()
+# the whole world, a slice at a time: each run searches the next 60 names, and pool.json keeps what earlier runs found
+WORLD = """阿富汗 阿尔巴尼亚 阿尔及利亚 安道尔 安哥拉 阿根廷 亚美尼亚 澳大利亚 奥地利 阿塞拜疆 巴哈马 巴林 孟加拉国 巴巴多斯 白俄罗斯 比利时 伯利兹 贝宁 不丹 玻利维亚 波黑 博茨瓦纳
+巴西 文莱 保加利亚 布基纳法索 布隆迪 佛得角 柬埔寨 喀麦隆 加拿大 中非共和国 乍得 智利 哥伦比亚 科摩罗 刚果（金） 刚果（布） 哥斯达黎加 科特迪瓦 克罗地亚 古巴 塞浦路斯 捷克 丹麦 吉布提 多米尼加
+厄瓜多尔 埃及 萨尔瓦多 赤道几内亚 厄立特里亚 爱沙尼亚 斯威士兰 埃塞俄比亚 斐济 芬兰 法国 加蓬 冈比亚 格鲁吉亚 德国 加纳 希腊 格林纳达 危地马拉 几内亚 圭亚那 海地 洪都拉斯 匈牙利 冰岛 印度 印度尼西亚
+伊朗 伊拉克 爱尔兰 以色列 意大利 牙买加 日本 约旦 哈萨克斯坦 肯尼亚 基里巴斯 科威特 吉尔吉斯斯坦 老挝 拉脱维亚 黎巴嫩 莱索托 利比里亚 利比亚 立陶宛 卢森堡 马达加斯加 马拉维 马来西亚 马尔代夫 马里 马耳他 毛里塔尼亚
+毛里求斯 墨西哥 密克罗尼西亚 摩尔多瓦 摩纳哥 蒙古国 黑山 摩洛哥 莫桑比克 缅甸 纳米比亚 瑙鲁 尼泊尔 荷兰 新西兰 尼加拉瓜 尼日尔 尼日利亚 朝鲜 北马其顿 挪威 阿曼 巴基斯坦 帕劳 巴勒斯坦 巴拿马 巴布亚新几内亚
+巴拉圭 秘鲁 菲律宾 波兰 葡萄牙 卡塔尔 罗马尼亚 俄罗斯 卢旺达 萨摩亚 沙特 塞内加尔 塞尔维亚 塞舌尔 塞拉利昂 新加坡 斯洛伐克 斯洛文尼亚 所罗门群岛 索马里 南非 韩国 南苏丹 西班牙 斯里兰卡 苏丹 苏里南 瑞典 瑞士 叙利亚
+塔吉克斯坦 坦桑尼亚 泰国 东帝汶 多哥 汤加 特立尼达和多巴哥 突尼斯 土耳其 土库曼斯坦 图瓦卢 乌干达 乌克兰 阿联酋 英国 美国 乌拉圭 乌兹别克斯坦 瓦努阿图 梵蒂冈 委内瑞拉 越南 也门 赞比亚 津巴布韦 格陵兰 科索沃 香港 澳门 西藏 新疆
+哲学 心理学 经济学 数学 物理学 化学 生物学 脑科学 基因 疫苗 抗生素 睡眠 营养 健身 减肥 抑郁症 自闭症 老龄化 单身 离婚 婚姻 育儿 教师 大学 留学 职场 副业 创业 破产 收购 上市 裁员 奢侈品 咖啡 茶 葡萄酒 时尚 建筑 设计 摄影 绘画
+书法 雕塑 文学 诗歌 小说 出版 图书馆 戏剧 舞蹈 京剧 摇滚 古典音乐 动画 漫画 电竞 国际象棋 围棋 网球 羽毛球 乒乓球 田径 游泳 滑雪 登山 赛车 马拉松 极地 火山 沙漠 雨林 珊瑚礁 鲸鱼 大象 熊猫 昆虫 鸟类 真菌 恐龙 化石 陨石 黑洞
+火星 月球 望远镜 卫星 潜艇 航母 无人机 导弹 核武器 间谍 黑客 隐私 版权 专利 反垄断 关税 贸易 粮食 水资源 石油 天然气 煤炭 稀土 锂 电池 太阳能 风电 核电 氢能 铁路 航空 航运 港口 桥梁 地铁 自动驾驶 机器人 量子计算 开源 操作系统
+人权 难民 移民 种族 宗教 伊斯兰 天主教 佛教 性别 同性婚姻 堕胎 死刑 监狱 毒品 枪支 黑帮 贪腐 洗钱 诈骗 人口贩卖 童工 贫困 饥荒 灾害 洪水 山火 干旱 空气污染 塑料 垃圾 濒危动物 世界遗产 王室 诺贝尔奖 吉尼斯 都市传说 冷知识""".split()
+
+
+def sweep_slice(now, size=60):
+    k = int(now.timestamp() // 600) * size % len(WORLD)
+    return (WORLD + WORLD)[k:k + size]
+
+
 LABOUR_ZH = ("罢工", "大罢工", "工会 谈判", "工人 抗议", "讨薪", "裁员 抗议", "劳资 纠纷", "工人运动", "国际工会", "国际劳工组织", "示威 游行", "学生 抗议",
              "农民 抗议", "女权 游行", "环保 抗议", "反战 示威", "联署 诉求", "移工 权益", "外送员 抗议", "医生 罢工", "教师 罢工", "铁路 罢工", "机场 罢工", "港口 罢工")
 LABOUR_EN = [c + " strike workers" for c in ("India", "Bangladesh", "Pakistan", "Sri Lanka", "South Korea", "Japan", "Indonesia", "Philippines", "Australia", "UK",
@@ -79,7 +98,7 @@ LEADERS = [("zh", w) for w in ("川普", "特朗普", "习近平", "普京", "�
            "李强 总理", "王毅", "万斯", "教宗", "埃尔多安", "卢拉", "马斯克")] + [("en", w) for w in ("Trump", "Xi Jinping", "Putin", "Zelensky", "Netanyahu", "Modi", "Erdogan", "Lula")]
 # the headline itself has to be about the subject; search engines return a lot of near misses
 MUST_LABOUR = re.compile(r"罢工|罷工|工会|工會|工人|劳工|勞工|工运|工運|劳资|勞資|讨薪|討薪|欠薪|移工|抗议|抗議|示威|游行|遊行|陈情|陳情|诉求|訴求|联署|連署|维权|集会|公投|静坐|"
-                         r"\bstrik(?:e|es|ers|ing)\b|\bworkers?\b|\bunions?\b|\blabou?r\b|walkout|protest|\brall(?:y|ies)\b|\bmarch(?:ed|es|ers)?\b|demonstrat|picket|\bILO\b|sit-in|shutdown", re.I)
+                         r"\bstrikers\b|(?:general|workers'?|teachers'?|nurses'?|doctors'?|rail|transport|pilots'?|union|labou?r|port|hunger|bus|truckers'?|indefinite|nationwide|day|hour|pay|wage) strike|on strike|strike (?:over|ends|called|notice|ballot|action|enters|by \w+ workers)|\bworkers?\b|\bunions?\b|\blabou?r\b|walkout|protest|\brall(?:y|ies)\b|\bmarch(?:ed|es|ers)?\b|demonstrat|picket|\bILO\b|sit-in|shutdown", re.I)
 MUST_PARL = re.compile(r"议会|議會|国会|國會|参议|參議|众议|眾議|立法|立委|议员|議員|法案|安理会|安理會|联大|联合国大会|人大|议院|修宪|不信任|"
                        r"parliament|senat|congress|\bhouse\b|lok sabha|rajya|knesset|\bMPs?\b|\bbill\b|no-confidence|assembly|security council|lawmaker", re.I)
 MUST_LEAD = re.compile("川普|特朗普|习近平|習近平|普京|普丁|普亭|泽连斯基|澤倫斯基|内塔尼亚胡|納坦雅胡|莫迪|赖清德|賴清德|金正恩|马克龙|馬克宏|首相|总统|總統|总理|總理|李强|王毅|万斯|范斯|"
@@ -100,7 +119,7 @@ FUTURE_ZH = ("2027年 预测", "2030年 预测", "经济 展望 2027", "美股 �
 FUTURE_EN = ("2027 forecast", "stock market outlook 2027", "recession forecast", "climate projection", "population projection", "AI prediction 2030")
 
 
-def rss(bing_url):
+def rss(bing_url, now=None):
     """bing_url(words, lang) builds a whole-web Bing News feed URL."""
     out = [dict(id=i, name=n, lang=l, topic=t, feeds=u.split(), hours=h, kind=k, cap=CAPS.get(i, 25)) for i, n, l, t, u, h, k in F]
     out += [
@@ -114,6 +133,8 @@ def rss(bing_url):
         dict(id="parlen", name="世界议会", lang="en", topic="议会", kind="新闻", hours=168, cap=50, must=MUST_PARL, feeds=[bing_url(w, "en") for l, w in PARLIAMENT if l == "en"]),
         dict(id="leaders", name="领导人动态", lang="zh", topic="谁在做什么", kind="新闻", hours=96, cap=180, must=MUST_LEAD, feeds=[bing_url(w, "zh") for l, w in LEADERS if l == "zh"]),
         dict(id="leadersen", name="世界领导人", lang="en", topic="谁在做什么", kind="新闻", hours=96, cap=70, must=MUST_LEAD, feeds=[bing_url(w, "en") for l, w in LEADERS if l == "en"]),
+        dict(id="sweep", name="环球轮搜", lang="zh", topic="全网", kind="新闻", hours=168, cap=1500,
+             feeds=[bing_url(w, "zh") for w in sweep_slice(now or datetime.now(timezone.utc))]),
         dict(id="webzh", name="全网中文", lang="zh", topic="全网", kind="新闻", hours=96, cap=700,
              feeds=[bing_url(w, "zh") for w in PLACES + SUBJECTS]),
         dict(id="weben", name="全网英文", lang="en", topic="全网", kind="新闻", hours=120, cap=120,
@@ -137,6 +158,16 @@ HOT = [("weibo", "微博"), ("zhihu", "知乎"), ("douyin", "抖音"), ("bilibil
        ("tieba", "百度贴吧"), ("thepaper", "澎湃新闻"), ("hupu", "虎扑"), ("baidu", "百度"), ("ifeng", "凤凰网"),
        ("wallstreetcn-hot", "华尔街见闻"), ("xueqiu-hotstock", "雪球"), ("cankaoxiaoxi", "参考消息"), ("zaobao", "联合早报"),
        ("kuaishou", "快手"), ("douban", "豆瓣")]
+
+
+def pic(u):
+    import enrich
+    return enrich.pic(u if isinstance(u, str) else (u or {}).get("image_url") or (u or {}).get("source"))
+
+
+def rules(t):
+    """The first sentences of a market's own description: what exactly is being predicted, and who decides."""
+    return [x.strip() for x in re.split(r"\n+|(?<=[.])\s+(?=[A-Z])", t or "") if len(x.strip()) > 30][:6]
 
 
 def polymarket(get, now):
@@ -167,7 +198,8 @@ def polymarket(get, now):
                 if sport > 12:
                     continue
             out.append(dict(src="poly", kind="预测", title=re.sub(r"\s*(?:\.\.\.|…)\s*\??$", " when?", re.sub(r"_{2,}", "what level", e["title"].strip())), link="https://polymarket.com/event/" + e["slug"],
-                            points=[f"{n}: {p * 100:.0f}%" if p >= .01 else f"{n}: <1%" for n, p in odds[:4]], when="截止 " + end,
+                            points=[n for n, _ in odds[:8]], odds=[round(p * 100, 1) for _, p in odds[:8]],
+                            body=rules(e.get("description")), img=pic(e.get("image")), when="截止 " + end,
                             note="概率来自交易者下注，是市场看法，不是事实，也不是投资建议。", t=None,
                             imp=5.0 if is_sport else 6.5, sub="sport" if is_sport else ""))
     return out
@@ -183,7 +215,7 @@ def launches(get, now):
         st = (r.get("status") or {}).get("name") or ""
         pts = [x for x in (r.get("mission") and r["mission"].get("description"),
                            f"Status: {st}" if st else "", "Launch site: " + r["pad"]["location"]["name"] if (r.get("pad") or {}).get("location") else "") if x]
-        out.append(dict(src="launch", kind="日程", title="Rocket launch: " + r["name"].replace(" | ", ", "), points=[re.sub(r"\s+", " ", p)[:220] for p in pts],
+        out.append(dict(src="launch", kind="日程", title="Rocket launch: " + r["name"].replace(" | ", ", "), points=[re.sub(r"\s+", " ", p)[:900] for p in pts], img=pic(r.get("image")),
                         link="https://www.spacelaunchnow.me/launch/" + r["slug"], when="预定 " + day, t=None, imp=5.0,
                         note="发射时间常会改动。"))
     return out
@@ -211,8 +243,8 @@ def trends(get, now):
             print(f"  skip hot list {sid}: {e}", file=sys.stderr)
             return []
         cards = []
-        for n in range(0, min(len(rows), 24), 8):
-            part = rows[n:n + 8]
+        for n in range(0, min(len(rows), 30), 15):
+            part = rows[n:n + 15]
             if len(part) < 4:
                 break
             cards.append(dict(src="hot", kind="热议", title=f"{name}正在聊：{part[0]['title'].strip()}", link=part[0]["url"], pub=name,
@@ -227,7 +259,7 @@ def mastodon(get, now):
     out = []
     for r in json.loads(get("https://mastodon.social/api/v1/trends/links?limit=20")):
         if r.get("description") and r.get("language") in ("en", None):
-            out.append(dict(src="masto", kind="热议", title=r["title"], points=[r["description"][:300]], link=r["url"], pub=r.get("provider_name"),
+            out.append(dict(src="masto", kind="热议", title=r["title"], points=[r["description"][:600]], img=pic(r.get("image")), link=r["url"], pub=r.get("provider_name"),
                             t=int(now.timestamp()), imp=5.0, note="社交平台上热传的文章，来自 " + (r.get("provider_name") or "未知媒体") + "。"))
     return out
 
@@ -320,7 +352,7 @@ def on_this_day(get, now):
         pg = next((p for p in e.get("pages") or [] if p.get("extract")), None)
         if not pg:
             continue
-        out.append(dict(src="otd", kind="历史", title=e["text"].strip(), points=[x + "。" for x in pg["extract"].split("。") if len(x) > 6][:3],
+        out.append(dict(src="otd", kind="历史", title=e["text"].strip(), points=[x + "。" for x in pg["extract"].split("。") if len(x) > 6][:9], img=pic(pg.get("originalimage") or pg.get("thumbnail")),
                         link=pg["content_urls"]["mobile"]["page"], when=(f"公元前 {-e['year']} 年" if e["year"] < 0 else f"{e['year']} 年") + "的今天",
                         t=None, imp=6.0))
     return out

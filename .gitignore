@@ -2,3 +2,7 @@ __pycache__/
 *.pyc
 *.tmp
 data/library_progress.json
+data/articles.json
+data/pool.json
+data/b/
+data/version.json

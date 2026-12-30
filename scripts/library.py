@@ -6,7 +6,7 @@ Wikipedia is asked for one page at a time and its Retry-After is honoured.
 """
 import json, re, sys, time, urllib.error, urllib.parse, urllib.request
 from pathlib import Path
-import fetch
+import enrich, fetch
 OUT = Path(__file__).resolve().parent.parent / "data" / "library.json"
 UA = "FactFeed/1.0 (personal news reader; python-urllib)"
 
@@ -32,16 +32,20 @@ def cards(pages, imp, minlen):
     for p in pages:
         x = re.sub(r"\s+", " ", p.get("extract") or "").strip()
         x = re.sub(r"（[^（）]{0,160}）|\([^()]{0,160}\)", "", x)   # pronunciations and foreign names slow the reading down
-        pts = [s for s in (s.strip() for s in re.split(r"(?<=[。！？])", x)) if len(s) > 8][:3]
+        pts, size = [], 0
+        for s in (s.strip() for s in re.split(r"(?<=[。！？])", x)):
+            if len(s) > 8 and size < 760:
+                pts.append(s)
+                size += len(s)
         if len(x) < minlen or not pts or re.search(r"消歧|可以指|可能指", x[:60]):
             continue
         out.append(dict(id=f"w{p['pageid']}", src="wiki", kind="知识", title=p.get("varianttitles", {}).get("zh-cn") or p["title"],
-                        points=[s if len(s) < 150 else s[:148] + "…" for s in pts],
+                        points=pts, **({"img": enrich.pic(p["thumbnail"]["source"])} if p.get("thumbnail") else {}),
                         link="https://zh.wikipedia.org/zh-cn/" + urllib.parse.quote(p["title"].replace(" ", "_")), imp=imp))
     return out
 
 
-EX = dict(prop="extracts|info", inprop="varianttitles", exintro=1, explaintext=1, exlimit=20, variant="zh-cn")
+EX = dict(prop="extracts|info|pageimages", piprop="thumbnail", pithumbsize=800, pilimit=20, inprop="varianttitles", exintro=1, explaintext=1, exlimit=20, variant="zh-cn")
 
 
 def linked(page, imp, most, save):
@@ -75,10 +79,10 @@ def papers(n=200):
         for w in json.loads(fetch.get(u, 40))["results"]:
             pos = sorted((i, k) for k, v in (w["abstract_inverted_index"] or {}).items() for i in v)
             txt = re.sub(r"^(abstract|background|summary)[:.\s]*", "", " ".join(k for _, k in pos), flags=re.I)
-            pts = [x.strip() for x in re.split(r"(?<=[.])\s+(?=[A-Z])", fetch.clean(txt)) if len(x) > 30][:2]
+            pts = [x.strip() for x in re.split(r"(?<=[.])\s+(?=[A-Z])", fetch.clean(txt)) if len(x) > 30][:9]
             if not pts or not w["doi"] or not w["title"]:
                 continue
-            out.append(dict(id="p" + w["id"].rsplit("/", 1)[-1], src="paper", kind="研究", title=fetch.clean(w["title"]), points=[x[:260] for x in pts],
+            out.append(dict(id="p" + w["id"].rsplit("/", 1)[-1], src="paper", kind="研究", title=fetch.clean(w["title"]), points=[x[:600] for x in pts],
                             link=w["doi"], when=f"{w['publication_year']} 年", imp=5,
                             note=f"被引用约 {w['cited_by_count']:,} 次 · 领域：", field=(w.get("primary_topic") or {}).get("field", {}).get("display_name", "")))
     return list({c["id"]: c for c in out}.values())[:n]
@@ -119,10 +123,11 @@ def texts(save):
         print(f"{t}: library {n}", file=sys.stderr, flush=True)
 
 
-def books(save):
+def books(save, known):
     """Public-domain books with free full text: the most downloaded, plus the Chinese shelf."""
     rows, need = [], []
-    for q in [f"?page={n}" for n in range(1, 11)] + [f"?languages=zh&page={n}" for n in range(1, 9)]:
+    have = [i["id"][1:] for i in known if i["src"] == "book"]
+    for q in ["?ids=" + ",".join(have[n:n + 32]) for n in range(0, len(have), 32)] or [f"?page={n}" for n in range(1, 11)] + [f"?languages=zh&page={n}" for n in range(1, 9)]:
         try:
             rows += json.loads(fetch.get("https://gutendex.com/books/" + q, 40))["results"]
         except Exception as e:
@@ -130,13 +135,13 @@ def books(save):
     cards_ = {}
     for b in rows:
         s = re.sub(r"\s*\(This is an automatically generated summary\.?\)", "", (b.get("summaries") or [""])[0])
-        pts = [x.strip() for x in re.split(r"(?<=[.])\s+(?=[A-Z\"“])", s) if len(x) > 30][:3]
+        pts = [x.strip() for x in re.split(r"(?<=[.])\s+(?=[A-Z\"“])", s) if len(x) > 30][:12]
         if not pts or b.get("copyright") or SKIP.search(b["title"]) or b["languages"][0] not in ("zh", "en"):
             continue
         a = (b.get("authors") or [{}])[0]
         life = f"（{a['birth_year']}–{a['death_year']}）" if a.get("birth_year") and a.get("death_year") else ""
         cards_[b["id"]] = dict(id=f"b{b['id']}", src="book", kind="好书", title=b["title"], points=pts, link=f"https://www.gutenberg.org/ebooks/{b['id']}",
-                               pub="古登堡 · " + (a.get("name") or "佚名"), imp=6, prov="原著全文", zh="zh" in b["languages"],
+                               pub="古登堡 · " + (a.get("name") or "佚名"), img=f"https://www.gutenberg.org/cache/epub/{b['id']}/pg{b['id']}.cover.medium.jpg", imp=6, prov="原著全文", zh="zh" in b["languages"],
                                note=(f"作者 {a.get('name')}{life}。" if a.get("name") else "") + "公版书，可免费读全文。简介由古登堡计划自动生成。")
     zh = fetch.translate_lines([l for c in cards_.values() for l in ([] if c["zh"] else [c["title"]]) + c["points"]])
     for c in cards_.values():
@@ -176,7 +181,7 @@ def classics(save, known, per=12):
             pack = [""]
             for t in re.split(r"(?<=[。！？；])(?![」』”’])", x):
                 if pack[-1] and len(pack[-1]) + len(t) > 70:
-                    if len(pack) == 3:
+                    if len(pack) == 7:
                         break
                     pack.append("")
                 pack[-1] += t
@@ -196,6 +201,17 @@ def classics(save, known, per=12):
     print(f"classics: library {n}", file=sys.stderr, flush=True)
 
 
+def longer(got, save_all):
+    """Refresh short wiki cards in place with the full introduction and a picture."""
+    ids = [i["id"][1:] for i in got.values() if i["src"] == "wiki" and "img" not in i and not i.get("full")]
+    for n in range(0, len(ids), 20):
+        r = wiki("zh.wikipedia.org", pageids="|".join(ids[n:n + 20]), **EX)
+        for c in cards(r["query"]["pages"], 7, 40):
+            got[c["id"]] = {**c, "imp": got[c["id"]]["imp"], "full": 1}
+        print(f"longer: {n + 20}/{len(ids)}", file=sys.stderr, flush=True)
+        save_all()
+
+
 def main():
     """library.py [papers] [books] [classics] [texts] [core] [good]: which parts to add; everything already in the file is kept."""
     parts = sys.argv[1:] or ["papers", "books", "classics", "texts", "core", "good"]
@@ -203,12 +219,15 @@ def main():
 
     def save(new):
         for c in new:
-            got.setdefault(c["id"], c)
+            if len("".join(c["points"])) >= len("".join(got.get(c["id"], c)["points"])):   # never swap a long card for a short one
+                got[c["id"]] = c
         tmp = OUT.with_suffix(".tmp")
         tmp.write_text(json.dumps(dict(updated=int(time.time()), items=list(got.values())), ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
         tmp.replace(OUT)
         return len(got)
 
+    if "longer" in parts:
+        longer(got, lambda: save([]))
     if "papers" in parts:
         ps = papers()
         zh = fetch.translate_lines([l for c in ps for l in [c["title"], c["field"]] + c["points"]])
@@ -219,7 +238,7 @@ def main():
             del c["field"]
         print(f"papers: library {save(ps)}", file=sys.stderr, flush=True)
     if "books" in parts:
-        books(save)
+        books(save, list(got.values()))
     if "classics" in parts:
         classics(save, got.values())
     if "texts" in parts:
