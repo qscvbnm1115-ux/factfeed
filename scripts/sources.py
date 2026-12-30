@@ -8,7 +8,7 @@ import json, random, re, sys, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-import local, money
+import deeper, local, money
 
 F = [  # id, name, lang, topic, url, hours kept, kind
     ("bbc", "BBC", "en", "全球", "https://feeds.bbci.co.uk/news/world/rss.xml", 72, "新闻"),
@@ -172,6 +172,10 @@ API_SOURCES = [
     dict(id="quake", name="USGS 地震", lang="en", topic="地球"), dict(id="hot", name="热榜", lang="zh", topic="大家在聊"),
     dict(id="masto", name="Mastodon 热文", lang="en", topic="社交热传"), dict(id="bsky", name="Bluesky 热议", lang="en", topic="社交热议"),
     dict(id="github", name="GitHub", lang="en", topic="开源项目"), dict(id="gov", name="中国政府网", lang="zh", topic="政策原文"),
+    dict(id="pod", name="音频节目", lang="en", topic="播客与讲座"), dict(id="rules", name="美国联邦公报", lang="en", topic="法规原文"),
+    dict(id="voices", name="各国怎么说", lang="zh", topic="同一件事"),
+    dict(id="sep", name="斯坦福哲学百科", lang="zh", topic="哲学"), dict(id="iep", name="网络哲学百科", lang="zh", topic="哲学"), dict(id="openstax", name="大学课本", lang="zh", topic="课本"),
+    dict(id="qa", name="网友问答", lang="zh", topic="问答"), dict(id="wikien", name="英文维基百科", lang="zh", topic="百科"),
     dict(id="myth", name="大家都以为", lang="en", topic="常见误解"),
     dict(id="mkt", name="行情", lang="zh", topic="价格"), dict(id="twco", name="台湾上市公司公告", lang="zh", topic="第一手公告"),
     dict(id="otd", name="历史上的今天", lang="zh", topic="历史"),
@@ -394,4 +398,4 @@ def apis(get, now):
             print(f"  skip {f.__name__}: {type(e).__name__} {str(e)[:90]}", file=sys.stderr)
             return []
     with ThreadPoolExecutor(12) as ex:
-        return [i for r in ex.map(run, (money.market, money.twse, money.trending, polymarket, launches, quakes, trends, mastodon, bluesky, github, gov_cn, on_this_day)) for i in r]
+        return [i for r in ex.map(run, (money.market, money.twse, money.trending, polymarket, launches, quakes, trends, mastodon, bluesky, github, gov_cn, on_this_day, deeper.podcasts, deeper.rules)) for i in r]

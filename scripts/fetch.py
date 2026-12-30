@@ -63,7 +63,7 @@ SOURCES = [
 ]
 import enrich
 import sources as more  # noqa: E402  (world media, whole-web search, forecasts, trends)
-import local
+import local, voices
 SOURCES += more.rss(bing_web)
 TIER = {"reuters": 5.5, "ap": 5.5, "cna": 5, "xinhua": 5, "bloomberg": 5, "cls": 4.5, "stats": 5.5,
         "snopes": 5, "politifact": 5, "horizon": 5, "webzh": 4, "weben": 4, "twweb": 4.5, "labour": 5, "labouren": 5, "parl": 5, "parlen": 5, "leaders": 5, "leadersen": 5, "udn": 5, "ltn": 5, "futzh": 4.5, "futen": 4.5, "sspai": 3.5, "ithome": 4}
@@ -534,7 +534,7 @@ def related(items):
                     if b != a and items[b]["title"] != i["title"]:
                         score.setdefault(b, []).append(weight[k])
         best = sorted(((sum(w), b) for b, w in score.items() if len(w) >= 2 and sum(w) > 9), reverse=True)[:4]
-        if best:
+        if best and not i.get("rel"):
             i["rel"] = [items[b]["id"] for _, b in best]
 
 
@@ -693,6 +693,10 @@ def main():
         i["imp"] = round(imp if imp <= 7 else 7 + 3 * (1 - math.exp(-(imp - 7) / 3)), 1)   # squeeze the top so 10s stay rare
 
 
+    for c in voices.run(items, now, get, parse_feed, fix_zh):
+        c["id"] = "voices-" + hashlib.sha1(c["link"].encode()).hexdigest()[:10]
+        items.append({"nums": [], "subj": [], "also": [], **c})
+        status["voices"] = status.get("voices", 0) + 1
     sources = [dict(id=s["id"], name=s["name"], lang=s["lang"], topic=s["topic"], n=status.get(s["id"], 0)) for s in all_sources]
     enrich.run(items, get)
     add_translations(items, {s["id"]: s["lang"] for s in all_sources})
