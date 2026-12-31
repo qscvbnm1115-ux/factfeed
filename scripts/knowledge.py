@@ -271,6 +271,68 @@ def textbooks(minutes=120):
         print(f"{slug}: {sum(map(bool, C.values()))} sections", file=sys.stderr, flush=True)
 
 
+FIELD = {"Agricultural and Biological Sciences": "生物", "Arts and Humanities": "艺术与文学", "Environmental Science": "地球与环境", "Chemistry": "化学", "Social Sciences": "政治、法律和社会", "Earth and Planetary Sciences": "地球与环境", "Engineering": "工程与技术",
+         "Biochemistry, Genetics and Molecular Biology": "生物", "Physics and Astronomy": "物理", "Business, Management and Accounting": "经济、商业和钱", "Economics, Econometrics and Finance": "经济、商业和钱", "Medicine": "医学与健康", "Dentistry": "医学与健康", "Psychology": "心理与头脑",
+         "Computer Science": "计算机与人工智能", "Immunology and Microbiology": "生物", "Decision Sciences": "经济、商业和钱", "Health Professions": "医学与健康", "Nursing": "医学与健康", "Neuroscience": "心理与头脑", "Materials Science": "工程与技术", "Chemical Engineering": "化学",
+         "Pharmacology, Toxicology and Pharmaceutics": "医学与健康", "Energy": "工程与技术", "Mathematics": "数学", "Veterinary": "生物",
+         # and the narrower ones that belong elsewhere
+         "Music": "音乐", "History": "历史", "Classics": "历史", "Archeology": "历史", "Archeology (arts and humanities)": "历史", "Museology": "历史", "Conservation": "历史", "History and Philosophy of Science": "历史", "Religious studies": "宗教与神话", "Philosophy": "哲学",
+         "Language and Linguistics": "语言", "Linguistics and Language": "语言", "Education": "教育与传播", "Library and Information Sciences": "教育与传播", "Communication": "教育与传播", "Geography, Planning and Development": "地理", "Astronomy and Astrophysics": "天文与太空", "Space and Planetary Science": "天文与太空"}
+
+
+def reviews(minutes=110, each=3):
+    """OpenAlex sorts all of the world's research into some 4,500 topics: for every one, the review papers other scientists cite most."""
+    g = lambda u: json.loads(fetch.get("https://api.openalex.org/" + u, 40))
+    C, end, bad, n = load(WORK / "reviews.json", {}), time.time() + minutes * 60, 0, 0
+    T = [t for p in range(1, 24) for t in g(f"topics?per-page=200&page={p}")["results"]]
+    for t in T:
+        k = t["id"].split("/")[-1]
+        if k in C:
+            continue
+        if time.time() > end or bad > 5:
+            break
+        try:
+            L = []
+            for kind in ("type:review,", ""):
+                L += g(f"works?filter=primary_topic.id:{k},{kind}is_oa:true,has_abstract:true,is_retracted:false,language:en&sort=cited_by_count:desc&per-page={each * 2}"
+                       "&select=id,doi,display_name,publication_year,cited_by_count,abstract_inverted_index,primary_location")["results"]
+                if len(L) >= each:
+                    break
+            sub, got = t["subfield"]["display_name"], {}
+            for w in L:
+                s = " ".join(x for _, x in sorted((i, x) for x, v in w["abstract_inverted_index"].items() for i in v))
+                s = re.sub(r"^\s*(Abstract|ABSTRACT|Summary)\b[:.\s]*", "", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html.unescape(s))))
+                title = text(w["display_name"] or "")
+                if not w["doi"] or not 300 < len(s) or "\\" in s or len(title) < 12 or re.match(r"(Correction|Erratum|Editorial|Index|Contents|Preface|Book Review)", title):
+                    continue
+                ps = [""]
+                for x in re.split(r"(?<=[a-z0-9)\]%][.?!]) (?=[A-Z])", s):
+                    if ps[-1] and len(ps[-1]) + len(x) > 380:
+                        ps.append("")
+                    ps[-1] = (ps[-1] + " " + x).strip()
+                j = ((w["primary_location"] or {}).get("source") or {}).get("display_name") or ""
+                got[w["id"]] = dict(id="v" + hashlib.sha1(w["id"].encode()).hexdigest()[:10], src="review", kind="综述", when=sub, tag=FIELD.get(sub) or FIELD.get(t["field"]["display_name"], "概念"), title=title, points=cut(ps, 2200), link=w["doi"], imp=6,
+                                    note=f"论文摘要，{w['publication_year']} 年发表{'于 ' + j if j else ''}，被其他论文引用 {w['cited_by_count']:,} 次，全文免费。引用多代表影响大，不等于已是定论，有些结论可能已被更新。")
+            C[k] = list(got.values())[:each]
+            bad = 0
+        except Exception as e:
+            bad += 1
+            print(f"  {k} {str(e)[:80]}", file=sys.stderr, flush=True)
+            time.sleep(20 * bad)
+        n += 1
+        if n % 50 == 0:
+            keep("reviews.json", C)
+            print(f"reviews {len(C)}/{len(T)}, cards {sum(map(len, C.values()))}", file=sys.stderr, flush=True)
+        time.sleep(.25)
+    keep("reviews.json", C)
+    print(f"reviews {len(C)}/{len(T)}, cards {sum(map(len, C.values()))}", file=sys.stderr, flush=True)
+
+
+def cards(name):
+    C = load(WORK / f"{name}.json", {}).values()
+    return [c for v in C if v for c in v] if name == "reviews" else [c for c in C if c]
+
+
 def english(minutes=60):
     """Topics with no Chinese article: the English opening, translated later."""
     end, T, C = time.time() + minutes * 60, load(TOPICS, {}), load(WORK / "english.json", {})
@@ -300,9 +362,9 @@ def english(minutes=60):
 def chinese(minutes=30):
     """Translate what the English sources gave; finished lines are kept, so this can run again and again."""
     Z, end = load(WORK / "zh.json", {}), time.time() + minutes * 60
-    for name in ("sep", "iep", "books", "qa", "english"):
-        cs = [c for c in load(WORK / f"{name}.json", {}).values() if c]
-        need = list(dict.fromkeys(x for c in cs for x in [c["title"], *c["points"]] if x not in Z))
+    for name in ("sep", "iep", "books", "qa", "reviews", "english"):
+        cs = cards(name)
+        need = list(dict.fromkeys(x for c in cs for x in [c["title"], *c["points"], *([c["when"]] if name == "reviews" else [])] if x not in Z))
         for a in range(0, len(need), 1500):
             if time.time() > end:
                 break
@@ -388,7 +450,7 @@ def subject(topic, section="", tag=None):
     return tag or TOPIC.get(topic, "概念")
 
 
-NAMES = {"wiki": "维基百科", "wikien": "英文维基百科", "sep": "斯坦福哲学百科", "iep": "网络哲学百科", "openstax": "大学课本", "qa": "网友问答"}
+NAMES = {"wiki": "维基百科", "wikien": "英文维基百科", "sep": "斯坦福哲学百科", "iep": "网络哲学百科", "openstax": "大学课本", "qa": "网友问答", "review": "学术综述"}
 
 
 SIGN = dict(zip("alpha beta gamma delta epsilon varepsilon theta lambda mu nu pi rho sigma tau phi varphi psi omega eta zeta xi kappa chi Gamma Delta Theta Lambda Pi Sigma Phi Psi Omega".split(), "αβγδεεθλμνπρστφφψωηζξκχΓΔΘΛΠΣΦΨΩ"))
@@ -431,9 +493,9 @@ def build(per=160):
     import random
     rnd, T, Z, by = random.Random(7), load(TOPICS, {}), load(WORK / "zh.json", {}), {}
     seen = set()
-    for name in ("wiki", "sep", "iep", "books", "qa", "english"):
-        for c in load(WORK / f"{name}.json", {}).values():
-            if not c or c["id"] in seen:
+    for name in ("wiki", "sep", "iep", "books", "qa", "reviews", "english"):
+        for c in cards(name):
+            if c["id"] in seen:
                 continue
             c = dict(c)
             if name != "wiki":
@@ -449,7 +511,7 @@ def build(per=160):
             c["sub"] = ZH_SUB.get(c["when"], c["when"]) if name in ("qa", "sep", "iep") else subject(c["when"]) if name == "books" else subject(v[1], v[2], c.get("tag")) if v else c.get("tag", "概念")
             c.pop("tag", None)
             c["sub"] = FIX.get(c["title"], c["sub"])
-            c["when"], c["pub"] = c["when"] if name == "qa" else c["sub"], NAMES[c["src"]]
+            c["when"], c["pub"] = c["when"] if name == "qa" else Z.get(c["when"], c["sub"]) if name == "reviews" else c["sub"], NAMES[c["src"]]
             c["imp"] = {1: 7, 2: 7, 3: 6.5, 4: 6}.get(v[0], 5) if v else c["imp"]
             seen.add(c["id"])
             by.setdefault(c["sub"], []).append(c)
