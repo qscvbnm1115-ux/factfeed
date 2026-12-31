@@ -391,6 +391,41 @@ def subject(topic, section="", tag=None):
 NAMES = {"wiki": "维基百科", "wikien": "英文维基百科", "sep": "斯坦福哲学百科", "iep": "网络哲学百科", "openstax": "大学课本", "qa": "网友问答"}
 
 
+SIGN = dict(zip("alpha beta gamma delta epsilon varepsilon theta lambda mu nu pi rho sigma tau phi varphi psi omega eta zeta xi kappa chi Gamma Delta Theta Lambda Pi Sigma Phi Psi Omega".split(), "αβγδεεθλμνπρστφφψωηζξκχΓΔΘΛΠΣΦΨΩ"))
+SIGN |= {"times": "×", "cdot": "·", "le": "≤", "leq": "≤", "ge": "≥", "geq": "≥", "ne": "≠", "neq": "≠", "approx": "≈", "sim": "~", "equiv": "≡", "pm": "±", "infty": "∞", "in": "∈", "notin": "∉", "subset": "⊂", "subseteq": "⊆", "cup": "∪", "cap": "∩", "to": "→", "rightarrow": "→", "longrightarrow": "→", "mapsto": "↦", "Rightarrow": "⇒", "implies": "⇒", "iff": "⇔", "leftrightarrow": "↔", "forall": "∀", "exists": "∃", "partial": "∂", "nabla": "∇", "sum": "∑", "prod": "∏", "int": "∫", "ldots": "…", "dots": "…", "cdots": "…", "circ": "°", "hbar": "ℏ", "ell": "ℓ", "langle": "⟨", "rangle": "⟩", "otimes": "⊗", "oplus": "⊕", "emptyset": "∅", "neg": "¬", "land": "∧", "lor": "∨", "wedge": "∧", "vee": "∨", "mid": "|", "propto": "∝", "quad": " ", "qquad": " ", "left": "", "right": "", "displaystyle": "", "textstyle": "", "big": "", "Big": "", "bigl": "", "bigr": ""}
+UP, LOW = str.maketrans("0123456789+-n", "⁰¹²³⁴⁵⁶⁷⁸⁹⁺⁻ⁿ"), str.maketrans("0123456789+-", "₀₁₂₃₄₅₆₇₈₉₊₋")
+
+
+def tex(m):
+    """A formula written in LaTeX, as plain characters a phone can show."""
+    s = m if isinstance(m, str) else next(g for g in m.groups() if g is not None)
+    for _ in range(4):
+        s = re.sub(r"\\(?:d|t)?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}", r"(\1)/(\2)", s)
+        s = re.sub(r"\\sqrt\s*\{([^{}]*)\}", r"√(\1)", s)
+        s = re.sub(r"\\(?:math\w+|text\w*|operatorname|ce|pu|bm|boldsymbol|overline|bar|hat|vec|tilde|mbox)\s*\{([^{}]*)\}", r"\1", s)
+        s = re.sub(r"\^\{([^{}]*)\}", lambda k: k[1].translate(UP) if re.fullmatch(r"[\d+\-n]+", k[1]) else f"^({k[1]})", s)
+        s = re.sub(r"_\{([^{}]*)\}", lambda k: k[1].translate(LOW) if re.fullmatch(r"[\d+\-]+", k[1]) else f"_{k[1]}", s)
+    s = re.sub(r"\^([\dn])", lambda k: k[1].translate(UP), s)
+    s = re.sub(r"_(\d)", lambda k: k[1].translate(LOW), s)
+    s = re.sub(r"\\([A-Za-z]+)\s?", lambda k: SIGN.get(k[1], k[1] + " "), s)
+    return re.sub(r"\s+", " ", re.sub(r"\\[,;:! ]|\\\\|[{}&]|\\", " ", s)).strip()
+
+
+def plain(s):
+    """Wikipedia says each formula twice, once in letters and once in code: drop the code. Elsewhere, turn it into characters."""
+    out, i = "", 0
+    while (a := re.compile(r"\s*\{\\(?:display|text|script)style").search(s, i)):
+        d, b = 0, s.index("{", a.start())
+        for b in range(b, len(s)):
+            d += {"{": 1, "}": -1}.get(s[b], 0)
+            if not d:
+                break
+        out, i = out + s[i:a.start()], b + 1
+    s = out + s[i:]
+    s = re.sub(r"\$\$(.+?)\$\$|\\\[(.+?)\\\]|\\\((.+?)\\\)", tex, s, flags=re.S)
+    return re.sub(r"\$([^$\n]*[\\^_{][^$\n]*|[A-Za-z][^$\s\u4e00-\u9fff]{0,12}|[^$\n\u4e00-\u9fff]{1,40}[=<>+][^$\n\u4e00-\u9fff]{1,40})\$", tex, s)
+
+
 def build(per=160):
     """Everything collected so far, mixed and cut into files the phone loads one at a time."""
     import random
@@ -407,6 +442,9 @@ def build(per=160):
                     continue
                 c["note"] = (c.get("note") or "") + f"中文是机器翻译，原题：{c['title']}"
                 c["title"], c["points"] = Z[c["title"]], [re.sub(r"^最佳(?:答案|回答|答复)\s*[:：]\s*", "最受认可的回答：", p) for p in zh]
+            c["title"], c["points"] = plain(c["title"]), [q for q in map(plain, c["points"]) if q.strip()]
+            if not c["points"]:
+                continue
             v = T.get(c.pop("en", None))
             c["sub"] = ZH_SUB.get(c["when"], c["when"]) if name in ("qa", "sep", "iep") else subject(c["when"]) if name == "books" else subject(v[1], v[2], c.get("tag")) if v else c.get("tag", "概念")
             c.pop("tag", None)
