@@ -505,7 +505,7 @@ def build(per=160):
             c = dict(c)
             if name != "wiki":
                 zh = [Z.get(p) for p in c["points"]]
-                if not Z.get(c["title"]) or not all(zh):
+                if not re.search("[\u4e00-\u9fff]", Z.get(c["title"], "")) or not all(zh):
                     continue
                 c["note"] = (c.get("note") or "") + f"中文是机器翻译，原题：{c['title']}"
                 c["title"], c["points"] = Z[c["title"]], [re.sub(r"^最佳(?:答案|回答|答复)\s*[:：]\s*", "最受认可的回答：", p) for p in zh]
@@ -516,13 +516,17 @@ def build(per=160):
             c["sub"] = ZH_SUB.get(c["when"], c["when"]) if name in ("qa", "sep", "iep") else subject(c["when"]) if name == "books" else subject(v[1], v[2], c.get("tag")) if v else c.get("tag", "概念")
             c.pop("tag", None)
             c["sub"] = FIX.get(c["title"], c["sub"])
-            c["when"], c["pub"] = c["when"] if name == "qa" else Z.get(c["when"], c["sub"]) if name == "reviews" else c["sub"], NAMES[c["src"]]
+            c["when"], c["pub"] = c["when"] if name == "qa" else Z.get(c["when"], c["sub"]).replace("小动物", "小动物医学") if name == "reviews" else c["sub"], NAMES[c["src"]]
             c["imp"] = {1: 7, 2: 7, 3: 6.5, 4: 6}.get(v[0], 5) if v else c["imp"]
             seen.add(c["id"])
             by.setdefault(c["sub"], []).append(c)
     # deal the subjects out like cards, each file getting its share of every one, the most essential first
     slots = []
+    mix = {}
     for cs in by.values():
+        for c in cs:
+            mix.setdefault((c["sub"], c["src"]), []).append(c)          # and of every source
+    for cs in mix.values():
         cs.sort(key=lambda c: -c["imp"] + rnd.random() * 1.5)
         slots += [((n + rnd.random()) / len(cs), c) for n, c in enumerate(cs)]
     out = [c for _, c in sorted(slots, key=lambda x: x[0])]
