@@ -112,15 +112,18 @@ Outline of futures studies|Outline of transhumanism|Outline of sustainability|Ou
 
 
 def concepts(minutes=60):
-    T, n = load(TOPICS, {}), 0
+    T, n, L = load(TOPICS, {}), 0, load(WORK / "concepts.json", {})
     for a in CONCEPTS:
-        cont, links = {}, []
-        while True:
+        cont, links = {}, L.get(a, [])
+        while a not in L:
             r = library.wiki("en.wikipedia.org", titles=a, redirects=1, prop="links", plnamespace=0, pllimit=500, **cont)
             links += [l["title"] for p in r.get("query", {}).get("pages", []) for l in p.get("links", [])]
             if "continue" not in r:
                 break
             cont = r["continue"]
+        if a not in L:
+            L[a] = links
+            dump(WORK / "concepts.json", L)
         new = [t for t in links if t not in T and not re.match(r"(List|Index|Outline|Timeline|Glossary|Lists|History) of|.*\(disambiguation\)|\d", t)]
         for t in new:
             T[t] = [4, "Concepts", re.sub(r"^(List|Index|Outline) of ", "", a), None]
@@ -403,7 +406,7 @@ def build(per=160):
                 if not Z.get(c["title"]) or not all(zh):
                     continue
                 c["note"] = (c.get("note") or "") + f"中文是机器翻译，原题：{c['title']}"
-                c["title"], c["points"] = Z[c["title"]], [p.replace("最佳答案：", "最受认可的回答：") for p in zh]
+                c["title"], c["points"] = Z[c["title"]], [re.sub(r"^最佳(?:答案|回答|答复)\s*[:：]\s*", "最受认可的回答：", p) for p in zh]
             v = T.get(c.pop("en", None))
             c["sub"] = ZH_SUB.get(c["when"], c["when"]) if name in ("qa", "sep", "iep") else subject(c["when"]) if name == "books" else subject(v[1], v[2], c.get("tag")) if v else c.get("tag", "概念")
             c.pop("tag", None)
