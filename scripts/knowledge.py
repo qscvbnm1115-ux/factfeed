@@ -356,9 +356,9 @@ def bulk(most=16000):
 
 
 SUBJECT = [(r"philosoph|ethic|logic(?!al warfare)|metaphys|epistem|aesthet", "哲学"), (r"relig|abraham|buddh|christ|islam|hindu|judais|tao|spiritual|mytholog|bible|theolog", "宗教与神话"),
-           (r"math|algebra|geometr|calculus|theorem|statistic|probab|number|trigonom", "数学"), (r"physics|mechanic|particle|electromagn|thermo", "物理"), (r"chemi|element|compound", "化学"),
+           (r"math|precalc|algebra|geometr|calculus|theorem|statistic|probab|number|trigonom", "数学"), (r"physics|mechanic|particle|electromagn|thermo", "物理"), (r"chemi|element|compound", "化学"),
            (r"astronom|stellar|constellation|physical cosmolog|spaceflight|space|star|planet|galax|cosmo|celestial", "天文与太空"), (r"earth sc|hydrolog|oceanic|coastal|landform|sediment|crystallo|glaci|volcan|geolog|meteor|ocean|climat|weather|mineral|environment|sustainab", "地球与环境"),
-           (r"psycholog|emotion|perception|mental|personality|cognit|psychotherap|bias|manipul|persua|thought|human intelligence|self$|neurosc|interpersonal", "心理与头脑"), (r"medic|health|disease|drug|anatom|nurs|pharma|nutrition|surg", "医学与健康"),
+           (r"lifespan|psycholog|emotion|perception|mental|personality|cognit|psychotherap|bias|manipul|persua|thought|human intelligence|self$|neurosc|interpersonal", "心理与头脑"), (r"medic|health|disease|drug|anatom|nurs|pharma|nutrition|surg", "医学与健康"),
            (r"comput|algorithm|data struct|artificial|machine learn|cryptog|software|programming|internet|information", "计算机与人工智能"), (r"militar|war(?!e)|weapon|strateg|tactic|peace", "军事与战略"),
            (r"microeconom|macroeconom|employment|bank|currenc|common trades|economi|financ|business|account|market|trade|entrepren|management|money|recession|stock|invest|industr", "经济、商业和钱"), (r"politic|law|government|public|rights|power|propagand|revolution|movement|feminis|anarch|marx|labour|ideolog|societ|social|sociolog", "政治、法律和社会"),
            (r"histor|ancient|empire|dynast|archaeo|classical|war", "历史"), (r"linguist|language|grammar|writing sys|alphabet", "语言"), (r"music|instrument|song|opera", "音乐"),
