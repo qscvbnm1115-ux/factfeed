@@ -343,8 +343,10 @@ def bulk(most=16000):
                         c["img"] = f"https://upload.wikimedia.org/wikipedia/commons/thumb/{h[0]}/{h[:2]}/{q}/960px-{q}"
                 c["link"] = "https://zh.wikipedia.org/zh-cn/" + urllib.parse.quote(title.replace(" ", "_"))
                 c["en"] = en
+                if top[0] >= 500:
+                    c["tag"] = TAGS[top[1]]
                 if more:
-                    extra.append((langs, title, {**c, "tag": TAGS[top[1]]}))
+                    extra.append((langs, title, c))
                 else:
                     C[title] = c
     extra.sort(key=lambda x: -x[0])
@@ -354,14 +356,14 @@ def bulk(most=16000):
 
 
 SUBJECT = [(r"philosoph|ethic|logic(?!al warfare)|metaphys|epistem|aesthet", "哲学"), (r"relig|abraham|buddh|christ|islam|hindu|judais|tao|spiritual|mytholog|bible|theolog", "宗教与神话"),
-           (r"math|algebra|geometr|calculus|theorem|statistic|probab|number|trigonom", "数学"), (r"physic|mechanic|particle|electromagn|thermo", "物理"), (r"chemi|element|compound", "化学"),
-           (r"astronom|space|star|planet|galax|cosmo|celestial", "天文与太空"), (r"earth sc|geolog|meteor|ocean|climat|weather|mineral|environment|sustainab", "地球与环境"),
-           (r"psycholog|cognit|psychotherap|bias|manipul|persua|thought|human intelligence|self$|neurosc|interpersonal", "心理与头脑"), (r"medic|health|disease|drug|anatom|nurs|pharma|nutrition|surg", "医学与健康"),
+           (r"math|algebra|geometr|calculus|theorem|statistic|probab|number|trigonom", "数学"), (r"physics|mechanic|particle|electromagn|thermo", "物理"), (r"chemi|element|compound", "化学"),
+           (r"astronom|stellar|constellation|physical cosmolog|spaceflight|space|star|planet|galax|cosmo|celestial", "天文与太空"), (r"earth sc|hydrolog|oceanic|coastal|landform|sediment|crystallo|glaci|volcan|geolog|meteor|ocean|climat|weather|mineral|environment|sustainab", "地球与环境"),
+           (r"psycholog|emotion|perception|mental|personality|cognit|psychotherap|bias|manipul|persua|thought|human intelligence|self$|neurosc|interpersonal", "心理与头脑"), (r"medic|health|disease|drug|anatom|nurs|pharma|nutrition|surg", "医学与健康"),
            (r"comput|algorithm|data struct|artificial|machine learn|cryptog|software|programming|internet|information", "计算机与人工智能"), (r"militar|war(?!e)|weapon|strateg|tactic|peace", "军事与战略"),
-           (r"economi|financ|business|account|market|trade|entrepren|management|money|recession|stock|invest|industr", "经济、商业和钱"), (r"politic|law|government|public|rights|power|propagand|revolution|movement|feminis|anarch|marx|labour|ideolog|societ|social|sociolog", "政治、法律和社会"),
+           (r"microeconom|macroeconom|employment|bank|currenc|common trades|economi|financ|business|account|market|trade|entrepren|management|money|recession|stock|invest|industr", "经济、商业和钱"), (r"politic|law|government|public|rights|power|propagand|revolution|movement|feminis|anarch|marx|labour|ideolog|societ|social|sociolog", "政治、法律和社会"),
            (r"histor|ancient|empire|dynast|archaeo|classical|war", "历史"), (r"linguist|language|grammar|writing sys|alphabet", "语言"), (r"music|instrument|song|opera", "音乐"),
            (r"paint|art|architect|design|photograph|film|theat|liter|novel|poet|fiction|sculpt|dance|book|comic|video game", "艺术与文学"), (r"engineer|technolog|energy|transport|robot|manufactur|tool|material|aviation|electronic", "工程与技术"),
-           (r"biolog|plant|animal|mammal|bird|fish|insect|evolution|genetic|ecolog|organism|microb|fung|reptile|cell", "生物"), (r"food|cook|drink|sport|game|cloth|household|everyday|famil|parent|martial|fitness|garden|travel|sexual|relation|recreation", "日常生活"), (r"educat|academ|journal|communic", "教育与传播")]
+           (r"biolog|plant|animal|mammal|bird|fish|insect|evolution|genetic|ecolog|organism|microb|fung|reptile|cell", "生物"), (r"cuisine|confection|toys|furniture|interior|dogs|entertainment|other individual sports|team sports|combat sport|food|cook|drink|sport|game|cloth|household|everyday|famil|parent|martial|fitness|garden|travel|sexual|relation|recreation", "日常生活"), (r"educat|academ|journal|communic", "教育与传播")]
 ZH_SUB = {"心理与脑科学": "心理与头脑", "经济": "经济、商业和钱", "量化金融": "经济、商业和钱", "个人理财": "经济、商业和钱", "职场": "经济、商业和钱", "政治": "政治、法律和社会", "法律": "政治、法律和社会", "天文": "天文与太空", "航天": "天文与太空", "地球科学": "地球与环境",
           "可持续": "地球与环境", "人工智能": "计算机与人工智能", "计算机科学": "计算机与人工智能", "信息安全": "计算机与人工智能", "密码学": "计算机与人工智能", "量子计算": "计算机与人工智能", "统计": "数学", "谜题": "数学", "科学史": "历史", "工程": "工程与技术", "电子": "工程与技术",
           "航空": "工程与技术", "神话": "宗教与神话", "佛学": "宗教与神话", "基督教": "宗教与神话", "伊斯兰教": "宗教与神话", "犹太教": "宗教与神话", "印度教": "宗教与神话", "圣经解读": "宗教与神话", "文学": "艺术与文学", "电影": "艺术与文学", "科幻": "艺术与文学", "写作": "艺术与文学", "世界设定": "艺术与文学",
@@ -370,14 +372,17 @@ TOPIC = {"People": "人物", "Geography": "地理", "History": "历史", "Arts":
          "Physical sciences": "物理", "Technology": "工程与技术", "Mathematics": "数学"}
 
 
-def subject(topic, section=""):
+FIX = {"心理学": "心理与头脑", "情绪": "心理与头脑", "情感": "心理与头脑", "心智": "心理与头脑", "意识": "心理与头脑", "思想": "心理与头脑", "研究": "教育与传播", "书写": "语言", "语言": "语言", "海": "地球与环境", "战争": "军事与战略", "经济学": "经济、商业和钱", "贸易": "经济、商业和钱"}
+
+
+def subject(topic, section="", tag=None):
     if topic in ("People", "Geography", "Mathematics"):
         return TOPIC[topic]
-    for t in (section, topic if topic not in TOPIC else ""):
+    for t in ("" if section in TOPIC else section, topic if topic not in TOPIC else ""):
         for r, name in SUBJECT:
             if t and re.search(r"\b(?:" + r + ")", t, re.I):
                 return name
-    return TOPIC.get(topic, "概念")
+    return tag or TOPIC.get(topic, "概念")
 
 
 NAMES = {"wiki": "维基百科", "wikien": "英文维基百科", "sep": "斯坦福哲学百科", "iep": "网络哲学百科", "openstax": "大学课本", "qa": "网友问答"}
@@ -387,11 +392,10 @@ def build(per=160):
     """Everything collected so far, mixed and cut into files the phone loads one at a time."""
     import random
     rnd, T, Z, by = random.Random(7), load(TOPICS, {}), load(WORK / "zh.json", {}), {}
-    old = {c["id"] for c in load(K.parent / "library.json", {"items": []})["items"]}
     seen = set()
     for name in ("wiki", "sep", "iep", "books", "qa", "english"):
         for c in load(WORK / f"{name}.json", {}).values():
-            if not c or c["id"] in old or c["id"] in seen:
+            if not c or c["id"] in seen:
                 continue
             c = dict(c)
             if name != "wiki":
@@ -401,8 +405,9 @@ def build(per=160):
                 c["note"] = (c.get("note") or "") + f"中文是机器翻译，原题：{c['title']}"
                 c["title"], c["points"] = Z[c["title"]], [p.replace("最佳答案：", "最受认可的回答：") for p in zh]
             v = T.get(c.pop("en", None))
-            c["sub"] = ZH_SUB.get(c["when"], c["when"]) if name in ("qa", "sep", "iep") else subject(c["when"]) if name == "books" else c["tag"] if "tag" in c else subject(v[1], v[2]) if v else "概念"
+            c["sub"] = ZH_SUB.get(c["when"], c["when"]) if name in ("qa", "sep", "iep") else subject(c["when"]) if name == "books" else subject(v[1], v[2], c.get("tag")) if v else c.get("tag", "概念")
             c.pop("tag", None)
+            c["sub"] = FIX.get(c["title"], c["sub"])
             c["when"], c["pub"] = c["when"] if name == "qa" else c["sub"], NAMES[c["src"]]
             c["imp"] = {1: 7, 2: 7, 3: 6.5, 4: 6}.get(v[0], 5) if v else c["imp"]
             seen.add(c["id"])
