@@ -330,7 +330,12 @@ def reviews(minutes=110, each=3):
 
 def cards(name):
     C = load(WORK / f"{name}.json", {}).values()
-    return [c for v in C if v for c in v] if name == "reviews" else [c for c in C if c]
+    if name != "reviews":
+        return [c for c in C if c]
+    out = [c for v in C if v for c in v if int(re.search(r"引用 ([\d,]+) 次", c["note"])[1].replace(",", "")) >= 20]      # hardly cited: not yet weighed by anyone
+    for c in out:
+        c["points"][0] = re.sub(r"^\W*(?:Abstract|ABSTRACT|Summary)\b[:.\s]*", "", c["points"][0]) or c["points"][0]
+    return out
 
 
 def english(minutes=60):
