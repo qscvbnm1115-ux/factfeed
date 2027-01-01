@@ -329,6 +329,10 @@ CACHE = OUT.parent / "translations.json"   # kept between runs by actions/cache
 
 def fix_zh(en, zh):
     """Google renders a military "strike" as 罢工 (labour strike)."""
+    if re.search(r"\bLLMs?\b", en):         # the degree, to the translator; the language model, in this feed
+        zh = re.sub(r"法学硕士(?:学位)?|法學碩士", "大模型", zh)
+    if re.search(r"\bagent(?:s|ic)?\b", en, re.I) and re.search(r"\bAI\b|LLM|model", en):
+        zh = re.sub(r"(AI|人工智能)\s*(?:代理商|代理人|代理|特工)", "AI 智能体", zh)
     if "前锋" in zh and re.search(r"\bstrikers\b", en, re.I) and not re.search(r"goal|club|football|soccer|league|transfer|cup\b", en, re.I):
         zh = zh.replace("前锋", "罢工工人")
     if "罢工" in zh and re.search(r"\bstrikes?\b", en, re.I) and not re.search(r"union|worker|labou?r|walkout|staff|pay\b|wage|bandh", en, re.I) \
