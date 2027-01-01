@@ -16,6 +16,7 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import fetch, grown, knowledge as kn, library, social
 
+WAIT = grown.STATE.with_name("evolve_wait.json")      # cards not yet in Chinese
 DATA = Path(__file__).resolve().parent.parent / "data"
 STATE, K, PER = grown.STATE, DATA / "k", 160
 NOW = datetime.now(timezone.utc)
@@ -147,12 +148,16 @@ def answers(S, lib, sites=12):
 
 
 def chinese(cards, seconds=900):
-    """Translate, and keep only the cards that came through whole."""
+    """Translate. Returns the finished cards and those still waiting: some days the translator ignores the machine we run on, and another run will do better."""
     need = list(dict.fromkeys(x for c in cards if c["src"] != "wiki" for x in (c["title"], *c["points"], *([c["when"]] if c["src"] == "review" else []))))
-    Z, out = fetch.translate_lines(need, budget=seconds) if need else {}, []
+    Z, out, wait = {}, [], []
+    if need and fetch.translate(["Good morning."]):
+        Z = fetch.translate_lines(need, budget=seconds)
+    log(f"  translated {len(Z)} of {len(need)} lines")
     for c in cards:
         if c["src"] != "wiki":
             if not kn.say(c, Z):
+                wait.append(c)
                 continue
             c["pub"] = kn.NAMES[c["src"]]
             c["sub"] = c.pop("tag", None) or kn.ZH_SUB.get(c["when"], c["when"])
@@ -161,7 +166,7 @@ def chinese(cards, seconds=900):
         c["title"], c["points"] = kn.plain(c["title"]), [p for p in map(kn.plain, c["points"]) if p.strip()]
         if c["title"] and sum(map(len, c["points"])) >= 60:
             out.append(c)
-    return out
+    return out, wait
 
 
 # ---- seek ------------------------------------------------------------------
@@ -199,19 +204,21 @@ def known():
 
 def seek_sites(S, live, most=8):
     """Who do readers vouch for? Sites behind highly voted stories of one past month, and outlets other newsrooms confirmed today."""
-    vote, why = collections.Counter(), {}
+    vote, why, stories = collections.Counter(), {}, collections.Counter()
     back = S["ptr"].get("hn", 0)
     hi = int(NOW.timestamp()) - back * 30 * 86400
     for page in range(5):
         for h in js(f"https://hn.algolia.com/api/v1/search?tags=story&hitsPerPage=100&page={page}&numericFilters=points%3E150,created_at_i%3E{hi - 30 * 86400},created_at_i%3C{hi}")["hits"]:
             if h.get("url"):
-                vote[host(h["url"])] += h["points"] / 300; why[host(h["url"])] = "读者票选"
+                vote[host(h["url"])] += h["points"] / 300; stories[host(h["url"])] += 1; why[host(h["url"])] = "读者票选"
     S["ptr"]["hn"] = (back + 1) % 60
     for i in live.get("items", []):
         if i["src"] in ("masto", "lemmy") or (i.get("also") and i["src"] in ("sweep", "webzh", "weben", "twweb", "money", "moneyen", "moneytw", "aizh", "aien", "disczh")):
-            h = host(i["link"]); vote[h] += .5; why.setdefault(h, "别家证实过它的报道" if i.get("also") else "社交网络热传")
+            h = host(i["link"]); vote[h] += .5; stories[h] += 1; why.setdefault(h, "别家证实过它的报道" if i.get("also") else "社交网络热传")
     have = known() | {host(f["url"]) for f in S["feeds"]} | set(S["dropped"])
-    cand = [h for h, n in vote.most_common(400) if n >= 1 and h and h not in have and not NEVER.search(h)][:60]
+    ok = [h for h, n in vote.most_common(600) if stories[h] >= 2 and n >= 1 and h and h not in have and not NEVER.search(h)]      # one lucky story is not enough
+    a, b = [h for h in ok if why[h] == "读者票选"][:30], [h for h in ok if why[h] != "读者票选"][:30]
+    cand = [h for n in range(30) for L in (b, a) for h in L[n:n + 1]]          # newsrooms and readers' favourites in turn
 
     def one(h):
         try:
@@ -283,7 +290,7 @@ def words(S):
             continue
         for a in top[:45]:
             w = re.sub(r"\s*[（(].*", "", (a.get("titles") or {}).get("normalized") or a["title"]).replace("_", " ")
-            if len(w) > 1 and w not in usual and not re.search(r"^\d|^(Main Page|Special|Wikipedia)|列表|^List of|^Deaths in|sex|porn|色情|成人", w, re.I):
+            if len(w) > 1 and w not in usual and not re.search(r"^\d|^(Main Page|Special|Wikipedia)|列表|^List of|^Deaths in|^[A-Za-z]+$|sex|porn|色情|成人", w, re.I):
                 out.append([w, lang])
     S["words"] = [dict(w=w, lang=l) for w, l in out[:60]]
     return S["words"]
@@ -360,9 +367,20 @@ def save_library(lib, new):
 
 def main():
     S = {"feeds": [], "tubes": [], "words": [], "dropped": {}, "silent": {}, "asleep": {}, "ptr": {}, "log": [], **kn.load(STATE, {})}
-    if S["log"] and S["log"][-1]["day"] == DAY and "--again" not in sys.argv:
-        return log("already evolved today")
-    lib = load_library()
+    waiting, lib = kn.load(WAIT, []), load_library()
+    lib["ids"] |= {c["id"] for c in waiting}
+    if S["log"] and S["log"][-1]["day"] == DAY and "--again" not in sys.argv:      # today's round is done: only finish what was left untranslated
+        if not waiting:
+            return log("already evolved today")
+        new, rest = chinese(waiting, 1500)
+        if new:
+            new, d = save_library(lib, new), S["log"][-1]
+            subs, src = collections.Counter(dict(d["subs"])), collections.Counter(dict(d["src"]))
+            subs.update(c["sub"] for c in new); src.update(c["pub"] for c in new)
+            d.update(cards=d["cards"] + len(new), total=lib["meta"]["cards"], subs=subs.most_common(), src=src.most_common())
+            kn.dump(STATE, S)
+        kn.dump(WAIT, rest[-3000:])
+        return log(f"finished {len(new)} cards that were waiting, {len(rest)} still are")
     before = lib["meta"]["cards"]
     live = attempt(js, LIVE, 60) or {}
     verdict = attempt(judge, S, live) or dict(kept=[], gone=[], asleep=[], awake=[])
@@ -371,7 +389,9 @@ def main():
     for f in (encyclopedia, papers, answers):
         raw += attempt(f, S, lib) or []
     hot = attempt(words, S) or []
-    new = save_library(lib, chinese(raw)) if raw else []
+    ready, rest = chinese(waiting + raw)
+    new = save_library(lib, ready) if ready else []
+    kn.dump(WAIT, rest[-3000:])
     by = collections.Counter(c["sub"] for c in new)
     L = live.get("items", [])
     need = [i for i in L if not re.search("[\u4e00-\u9fff]", i["title"]) or i.get("title_zh")]
