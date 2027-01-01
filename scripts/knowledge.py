@@ -162,6 +162,20 @@ fitness:健身 music:音乐 movies:电影 cooking:烹饪 gardening:园艺 sustai
 quantumcomputing:量子计算 scifi:科幻 worldbuilding:世界设定 lifehacks:生活技巧 writing:写作 chess:国际象棋 puzzling:谜题 english:英语 latin:拉丁文 puzzling:谜题""".split()
 
 
+SE = "https://api.stackexchange.com/2.3/questions?order=desc&sort=votes&pagesize={}&page={}&site={}&filter=" + urllib.parse.quote("!6VCjDpUj2ve9VZJWZ(pPVtwKi")
+
+
+def asked(q, sub):
+    best = max(q.get("answers") or [None], key=lambda a: a["score"] if a else 0)
+    if not best or best["score"] < 5 or q["title"].count("$") > 2:
+        return None
+    ask, ans = cut(paras(q["body"]), 420), cut(paras(best["body"]), 1700)
+    if sum(map(len, ans)) < 160:
+        return None
+    return dict(id="q" + hashlib.sha1(q["link"].encode()).hexdigest()[:10], src="qa", kind="问答", when=sub, title=html.unescape(q["title"]), points=ask[:2] + ["Best answer: " + ans[0], *ans[1:]],
+                link=q["link"], imp=5, note=f"网友问答：{q['score']} 人赞同这个问题，{best['score']} 人赞同这个回答。是个人看法，不是权威定论。（CC BY-SA）")
+
+
 def qa(minutes=60):
     """Questions people really asked, with the answer other readers voted best (Stack Exchange, CC BY-SA)."""
     C, end = load(WORK / "qa.json", {}), time.time() + minutes * 60
@@ -174,20 +188,14 @@ def qa(minutes=60):
             for wait in (0, 30, 90):
                 time.sleep(wait)
                 try:
-                    r = json.loads(fetch.get(f"https://api.stackexchange.com/2.3/questions?order=desc&sort=votes&pagesize=100&page={page}&site={site}&filter=" + urllib.parse.quote("!6VCjDpUj2ve9VZJWZ(pPVtwKi"), 30))
+                    r = json.loads(fetch.get(SE.format(100, page, site), 30))
                     break
                 except Exception as e:
                     r = {"items": []}
                     print(f"  {site} {str(e)[:60]}", file=sys.stderr, flush=True)
             for q in r["items"]:
-                best = max(q.get("answers") or [None], key=lambda a: a["score"] if a else 0)
-                if not best or best["score"] < 5 or q["title"].count("$") > 2:
-                    continue
-                ask, ans = cut(paras(q["body"]), 420), cut(paras(best["body"]), 1700)
-                if sum(map(len, ans)) < 160:
-                    continue
-                C[f"{site}#{page}|{q['link']}"] = dict(id="q" + hashlib.sha1(q["link"].encode()).hexdigest()[:10], src="qa", kind="问答", when=sub, title=html.unescape(q["title"]), points=ask[:2] + ["Best answer: " + ans[0], *ans[1:]],
-                                                       link=q["link"], imp=5, note=f"网友问答：{q['score']} 人赞同这个问题，{best['score']} 人赞同这个回答。是个人看法，不是权威定论。（CC BY-SA）")
+                if c := asked(q, sub):
+                    C[f"{site}#{page}|{q['link']}"] = c
             keep("qa.json", C)
             print(f"{site} p{page}: {len(C)} cards, quota {r.get('quota_remaining')}", file=sys.stderr, flush=True)
             if r.get("quota_remaining", 99) < 12:
@@ -280,6 +288,27 @@ FIELD = {"Agricultural and Biological Sciences": "生物", "Arts and Humanities"
          "Language and Linguistics": "语言", "Linguistics and Language": "语言", "Education": "教育与传播", "Library and Information Sciences": "教育与传播", "Communication": "教育与传播", "Geography, Planning and Development": "地理", "Astronomy and Astrophysics": "天文与太空", "Space and Planetary Science": "天文与太空"}
 
 
+PAPER = "&select=id,doi,display_name,publication_year,cited_by_count,abstract_inverted_index,primary_location"
+
+
+def paper(w, t):
+    """One paper of an OpenAlex topic as a card made of its own abstract."""
+    sub = t["subfield"]["display_name"]
+    s = " ".join(x for _, x in sorted((i, x) for x, v in w["abstract_inverted_index"].items() for i in v))
+    s = re.sub(r"^\s*(Abstract|ABSTRACT|Summary)\b[:.\s]*", "", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html.unescape(s))))
+    title = text(w["display_name"] or "")
+    if not w["doi"] or not 300 < len(s) or "\\" in s or len(title) < 12 or re.match(r"(Correction|Erratum|Editorial|Index|Contents|Preface|Book Review)", title):
+        return None
+    ps = [""]
+    for x in re.split(r"(?<=[a-z0-9)\]%][.?!]) (?=[A-Z])", s):
+        if ps[-1] and len(ps[-1]) + len(x) > 380:
+            ps.append("")
+        ps[-1] = (ps[-1] + " " + x).strip()
+    j = ((w["primary_location"] or {}).get("source") or {}).get("display_name") or ""
+    return dict(id="v" + hashlib.sha1(w["id"].encode()).hexdigest()[:10], src="review", kind="综述", when=sub, tag=FIELD.get(sub) or FIELD.get(t["field"]["display_name"], "概念"), title=title, points=cut(ps, 2200), link=w["doi"], imp=6,
+                note=f"论文摘要，{w['publication_year']} 年发表{'于 ' + j if j else ''}，被其他论文引用 {w['cited_by_count']:,} 次，全文免费。引用多代表影响大，不等于已是定论，有些结论可能已被更新。")
+
+
 def reviews(minutes=110, each=3):
     """OpenAlex sorts all of the world's research into some 4,500 topics: for every one, the review papers other scientists cite most."""
     g = lambda u: json.loads(fetch.get("https://api.openalex.org/" + u, 40))
@@ -295,24 +324,13 @@ def reviews(minutes=110, each=3):
             L = []
             for kind in ("type:review,", ""):
                 L += g(f"works?filter=primary_topic.id:{k},{kind}is_oa:true,has_abstract:true,is_retracted:false,language:en&sort=cited_by_count:desc&per-page={each * 2}"
-                       "&select=id,doi,display_name,publication_year,cited_by_count,abstract_inverted_index,primary_location")["results"]
+                       + PAPER)["results"]
                 if len(L) >= each:
                     break
-            sub, got = t["subfield"]["display_name"], {}
+            got = {}
             for w in L:
-                s = " ".join(x for _, x in sorted((i, x) for x, v in w["abstract_inverted_index"].items() for i in v))
-                s = re.sub(r"^\s*(Abstract|ABSTRACT|Summary)\b[:.\s]*", "", re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", html.unescape(s))))
-                title = text(w["display_name"] or "")
-                if not w["doi"] or not 300 < len(s) or "\\" in s or len(title) < 12 or re.match(r"(Correction|Erratum|Editorial|Index|Contents|Preface|Book Review)", title):
-                    continue
-                ps = [""]
-                for x in re.split(r"(?<=[a-z0-9)\]%][.?!]) (?=[A-Z])", s):
-                    if ps[-1] and len(ps[-1]) + len(x) > 380:
-                        ps.append("")
-                    ps[-1] = (ps[-1] + " " + x).strip()
-                j = ((w["primary_location"] or {}).get("source") or {}).get("display_name") or ""
-                got[w["id"]] = dict(id="v" + hashlib.sha1(w["id"].encode()).hexdigest()[:10], src="review", kind="综述", when=sub, tag=FIELD.get(sub) or FIELD.get(t["field"]["display_name"], "概念"), title=title, points=cut(ps, 2200), link=w["doi"], imp=6,
-                                    note=f"论文摘要，{w['publication_year']} 年发表{'于 ' + j if j else ''}，被其他论文引用 {w['cited_by_count']:,} 次，全文免费。引用多代表影响大，不等于已是定论，有些结论可能已被更新。")
+                if c := paper(w, t):
+                    got[w["id"]] = c
             C[k] = list(got.values())[:each]
             bad = 0
         except Exception as e:
@@ -493,6 +511,16 @@ def plain(s):
     return re.sub(r"\$([^$\n]*[\\^_{][^$\n]*|[A-Za-z][^$\s\u4e00-\u9fff]{0,12}|[^$\n\u4e00-\u9fff]{1,40}[=<>+][^$\n\u4e00-\u9fff]{1,40})\$", tex, s)
 
 
+def say(c, Z):
+    """Puts a card into Chinese with the finished translations; False while some line is still missing."""
+    zh = [Z.get(p) for p in c["points"]]
+    if not re.search("[\u4e00-\u9fff]", Z.get(c["title"], "")) or not all(zh):
+        return False
+    c["note"] = (c.get("note") or "") + f"中文是机器翻译，原题：{c['title']}"
+    c["title"], c["points"] = Z[c["title"]], [re.sub(r"^最佳(?:答案|回答|答复)\s*[:：]\s*", "最受认可的回答：", p) for p in zh]
+    return True
+
+
 def build(per=160):
     """Everything collected so far, mixed and cut into files the phone loads one at a time."""
     import random
@@ -504,11 +532,8 @@ def build(per=160):
                 continue
             c = dict(c)
             if name != "wiki":
-                zh = [Z.get(p) for p in c["points"]]
-                if not re.search("[\u4e00-\u9fff]", Z.get(c["title"], "")) or not all(zh):
+                if not say(c, Z):
                     continue
-                c["note"] = (c.get("note") or "") + f"中文是机器翻译，原题：{c['title']}"
-                c["title"], c["points"] = Z[c["title"]], [re.sub(r"^最佳(?:答案|回答|答复)\s*[:：]\s*", "最受认可的回答：", p) for p in zh]
             c["title"], c["points"] = plain(c["title"]), [q for q in map(plain, c["points"]) if q.strip()]
             if not c["points"]:
                 continue
@@ -531,12 +556,18 @@ def build(per=160):
         slots += [((n + rnd.random()) / len(cs), c) for n, c in enumerate(cs)]
     out = [c for _, c in sorted(slots, key=lambda x: x[0])]
     files = [out[a:a + per] for a in range(0, len(out), per)]
+    old = load(K / "meta.json", {})              # what evolve.py has added since is kept, after the rest
+    more = [c for n in old.get("grown", []) for c in load(K / f"{n}.json", []) if c["id"] not in seen]
+    extra = [more[a:a + per] for a in range(0, len(more), per)]
+    for c in more:
+        by.setdefault(c["sub"], []).append(c)
+    files, out = files + extra, out + more
     for f in K.glob("*.json"):
         f.unlink()
     for n, f in enumerate(files):
         dump(K / f"{n}.json", f)
     dump(K / "index.json", [[f"{c['title']}\t{c['sub']}\t{c['pub']}" for c in f] for f in files])
-    dump(K / "meta.json", {"n": len(files), "cards": len(out), "subs": {k: len(v) for k, v in sorted(by.items(), key=lambda x: -len(x[1]))}})
+    dump(K / "meta.json", {"n": len(files), "cards": len(out), "grown": list(range(len(files) - len(extra), len(files))), "subs": {k: len(v) for k, v in sorted(by.items(), key=lambda x: -len(x[1]))}})
     print(len(out), "cards in", len(files), "files", {k: len(v) for k, v in by.items()}, file=sys.stderr)
 
 

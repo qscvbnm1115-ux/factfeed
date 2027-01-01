@@ -140,7 +140,7 @@ const T=i=>i.title_zh||i.title,P=i=>i.points_zh&&i.points_zh.length?i.points_zh:
 const PAST=["历史","知识","研究","原典","好书","破误解","哲学","课本","问答","综述"],FUTURE=["预测","日程"];
 const TIPS=[["一手来源，不等于全部真相。","官方原文能证明「官方这么说过」。想知道事情真的怎样，再看别家怎么报。"],["先找五件事：谁、何时、在哪、做了什么、多少。","少了其中两样，就先别急着相信。"],
  ["热榜只代表很多人在搜。","它告诉你大家在看什么，不告诉你什么是真的。"],["概率不是预言。","市场说 70%，意思是十次里大约有三次不会发生。"],["同一件事，换一家再看一遍。","卡片下面的「别家怎么说」，就是为这个准备的。"]];
-const LOOK={AI:"#4a25b8",学科新闻:"#00677a",开源:"#30363d",视频:"#b3152a",社区:"#a84300",世界:"#1d3fbb",台湾:"#006f5f",罢工与诉求:"#c4240f",议会与领导人:"#5a2a83",预测:"#5b33c9",日程:"#20408f",知识:"#0a628f",历史:"#7d4a12",原典:"#6d3b1b",好书:"#2d6328",研究:"#006570",热议:"#c2400a",观点:"#a31f63",项目:"#30363d",当地声音:"#0b5d3b",破误解:"#7a1fa2",哲学:"#4b3a8f",各国怎么说:"#0f3d6e",音频:"#7a2e0b",一手文件:"#3a4a1f",综述:"#0b5a4a",课本:"#1f5c7a",问答:"#a34a00",钱:"#8a1538",行情:"#8a1538",核查:"#8a5a00"};
+const LOOK={进化日记:"#0a7a3d",AI:"#4a25b8",学科新闻:"#00677a",开源:"#30363d",视频:"#b3152a",社区:"#a84300",世界:"#1d3fbb",台湾:"#006f5f",罢工与诉求:"#c4240f",议会与领导人:"#5a2a83",预测:"#5b33c9",日程:"#20408f",知识:"#0a628f",历史:"#7d4a12",原典:"#6d3b1b",好书:"#2d6328",研究:"#006570",热议:"#c2400a",观点:"#a31f63",项目:"#30363d",当地声音:"#0b5d3b",破误解:"#7a1fa2",哲学:"#4b3a8f",各国怎么说:"#0f3d6e",音频:"#7a2e0b",一手文件:"#3a4a1f",综述:"#0b5a4a",课本:"#1f5c7a",问答:"#a34a00",钱:"#8a1538",行情:"#8a1538",核查:"#8a5a00"};
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const today=()=>{const d=new Date();return d.getFullYear()+"-"+(d.getMonth()+1)+"-"+d.getDate()};
@@ -153,7 +153,8 @@ async function learn(n=1){
  st.k=st.k||{};let left=[];for(let i=0;i<know.n;i++)if(!st.k[i])left.push(i);if(!left.length){st.k={};left=[...Array(know.n).keys()]}
  const have=new Set(lib.map(i=>i.id)),got=[];
  // essentials sit in the first files, so mostly take the earliest unread one and now and then jump ahead
- const take=[];while(take.length<n&&left.length)take.push(left.splice(Math.random()<.6?0:Math.floor(Math.random()*left.length),1)[0]);
+ const take=(know.new||[]).filter(f=>!st.k[f]&&left.includes(f)).slice(0,1);take.forEach(f=>left.splice(left.indexOf(f),1));   // what the library learnt today comes first
+ while(take.length<n&&left.length)take.push(left.splice(Math.random()<.6?0:Math.floor(Math.random()*left.length),1)[0]);
  for(const [f,cs] of await Promise.all(take.map(f=>kFile(f).then(c=>[f,c]))))if(cs.length){st.k[f]=1;got.push(...cs.filter(i=>!have.has(i.id)&&!st.read[i.id]))}
  lib.push(...got);save();return got}
 const kFile=f=>fetch("data/k/"+f+".json").then(r=>r.ok?r.json():[]).catch(()=>[]);

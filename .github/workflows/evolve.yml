@@ -1,0 +1,47 @@
+name: Evolve a little every day
+
+on:
+  schedule:
+    - cron: "17 18 * * *"   # 02:17 in Taipei, when the reader is asleep
+    - cron: "47 21 * * *"   # a second chance: GitHub sometimes skips a start; a day already done is left alone
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: evolve
+
+jobs:
+  evolve:
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Grow, seek, judge
+        run: python scripts/evolve.py
+        timeout-minutes: 60
+      - name: Check that the app still fits together
+        run: |
+          python - <<'PY'
+          import json, glob
+          m, i = json.load(open("data/k/meta.json")), json.load(open("data/k/index.json"))
+          f = [json.load(open(f"data/k/{n}.json")) for n in range(m["n"])]
+          assert len(i) == m["n"] == len(glob.glob("data/k/[0-9]*.json")), "files and index disagree"
+          assert [len(x) for x in f] == [len(x) for x in i] and sum(map(len, f)) == m["cards"] >= 124872, "cards are missing"
+          json.load(open("data/evolve.json"))
+          print(m["cards"], "cards, all sound")
+          PY
+          cd scripts && python -c "import fetch, grown; print(len(fetch.SOURCES), 'sources'); print(grown.diary()[0]['title'])"
+      - name: Save the day
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/k data/evolve.json
+          git diff --cached --quiet && exit 0
+          git commit -q -m "Day $(python -c "import json;print(json.load(open('data/evolve.json'))['days'])") of evolution"
+          for n in 1 2 3; do git pull -q --rebase origin main && git push -q origin HEAD:main && exit 0; sleep 15; done
+          exit 1

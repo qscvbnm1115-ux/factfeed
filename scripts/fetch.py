@@ -61,7 +61,7 @@ SOURCES = [
     dict(id="stats", name="国家统计局", lang="zh", topic="统计数据", feeds=[
         "stats:https://www.stats.gov.cn/sj/zxfb/", "stats:https://www.stats.gov.cn/sj/zxfb/index_1.html"]),
 ]
-import enrich
+import enrich, grown
 import sources as more  # noqa: E402  (world media, whole-web search, forecasts, trends)
 import local, voices
 SOURCES += more.rss(bing_web)
@@ -74,7 +74,7 @@ BIG = re.compile(r"(地震|海嘯|海啸|颱風|台风|爆炸|空襲|空袭|戰�
 
 FORECAST = re.compile(r"预测|预计|预期|展望|前景|趋势|未来|有望|或将|料将|将达|民调|看涨|看跌|forecast|outlook|predict|project(?:ed|ion)|expect|"
                       r"poll|future|by 20[3-9]\d|will ", re.I)
-WEB = (*local.LANGS, "money", "moneytw", "moneyen", "webzh", "weben", "futzh", "futen", "sweep", "twweb", "labour", "labouren", "parl", "parlen", "leaders", "leadersen", *(f"tw{n:02d}" for n in range(22)))   # cards from many publishers: show the publisher, not the query
+WEB = (*local.LANGS, "money", "moneytw", "moneyen", "webzh", "weben", "futzh", "futen", "sweep", "twweb", "labour", "labouren", "parl", "parlen", "evwzh", "evwen", "leaders", "leadersen", *(f"tw{n:02d}" for n in range(22)))   # cards from many publishers: show the publisher, not the query
 OPINION = re.compile(
     r"(分析|評論|评论|觀點|观点|社論|社论|專欄|专栏|解讀|解读|時評|时评|快評|快评|深度|"
     r"\bopinion\b|\banalysis\b|\bcommentary\b|\bcolumn\b|\beditorial\b|breakingviews|"
@@ -593,7 +593,7 @@ def main():
     from concurrent.futures import ThreadPoolExecutor
     t0 = time.time()
     with ThreadPoolExecutor(12) as ex:
-        fetched = dict(ex.map(load, [f for src in SOURCES for f in src["feeds"]]))
+        fetched = dict(ex.map(load, [f for src in SOURCES if src["id"] not in grown.ASLEEP for f in src["feeds"]]))
     print(f"fetched {len(fetched)} feeds in {time.time() - t0:.0f}s", file=sys.stderr)
 
     for src in SOURCES:

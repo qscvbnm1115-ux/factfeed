@@ -8,8 +8,10 @@ import html, json, math, re, sys, time, urllib.parse, xml.etree.ElementTree as E
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
+import grown
 
 TUBES = json.loads((Path(__file__).parent / "tubes.json").read_text(encoding="utf-8"))
+TUBES += [c for c in grown.TUBES if c[2] not in {t[2] for t in TUBES}]
 A, Y, M = "{http://www.w3.org/2005/Atom}", "{http://www.youtube.com/xml/schemas/2015}", "{http://search.yahoo.com/mrss/}"
 AD = re.compile(r"https?:|www\.|@|#\w|sponsor|patreon|subscrib|follow us|instagram|facebook|twitter|tiktok|discord|merch|promo|% off|free trial|newsletter|podcast app|copyright|all rights|©|▀|---|===|\.com|music by|edited by|produced by|credits?:|director|supplied by|photography|contact details|animation|narrat|thanks to|welcome to|sources?:|chapters?:|timestamps?|"
                 r"訂閱|订阅|追蹤|關注|关注|粉絲|粉丝|贊助|赞助|優惠|优惠|折扣|加入會員|加入会员|頻道會員|合作邀約|商務|商务|官網|字幕|按讚|点赞|小鈴鐺|版權|^\W*\d+:\d\d", re.I)
@@ -222,10 +224,10 @@ def rss(bing):
         dict(id="aizh", name="AI 全网", lang="zh", topic="人工智能", kind="新闻", hours=96, cap=220, must=MUST_AI, feeds=[bing(w, "zh") for w in AI_ZH]),
         dict(id="aien", name="世界 AI", lang="en", topic="人工智能", kind="新闻", hours=96, cap=120, must=MUST_AI, feeds=[bing(w, "en") for w in AI_EN]),
         dict(id="giten", name="开源世界", lang="en", topic="GitHub 与开源", kind="新闻", hours=168, cap=40, must=re.compile(r"github|open.?source|linux|copilot", re.I), feeds=[bing(w, "en") for w in GIT]),
-        dict(id="disczh", name="学科动态", lang="zh", topic="各学科", kind="新闻", hours=168, cap=220, feeds=[bing(w + " 研究 发现", "zh") for w in DISC_ZH])]
+        dict(id="disczh", name="学科动态", lang="zh", topic="各学科", kind="新闻", hours=168, cap=220, feeds=[bing(w + " 研究 发现", "zh") for w in DISC_ZH])] + grown.rss(bing)
 
 
 SOURCES = [dict(id="tube", name="YouTube", lang="en", topic="挑选过的频道"), dict(id="tubezh", name="YouTube 中文", lang="zh", topic="挑选过的频道"), dict(id="hn", name="Hacker News", lang="en", topic="程序员与创业者"), dict(id="skyp", name="Bluesky 名家", lang="en", topic="记者·学者·机构"),
-           dict(id="toot", name="Mastodon 热帖", lang="en", topic="开放社交"), dict(id="lemmy", name="Lemmy", lang="en", topic="开放论坛"), dict(id="ptt", name="PTT", lang="zh", topic="台湾网友"), dict(id="ghrel", name="GitHub 新版本", lang="en", topic="开源更新")]
-ALL = (youtube, hackernews, posts, toots, lemmy, ptt, releases)
+           dict(id="toot", name="Mastodon 热帖", lang="en", topic="开放社交"), dict(id="lemmy", name="Lemmy", lang="en", topic="开放论坛"), dict(id="ptt", name="PTT", lang="zh", topic="台湾网友"), dict(id="ghrel", name="GitHub 新版本", lang="en", topic="开源更新"), dict(id="evo", name="进化日记", lang="zh", topic="这个 App 的成长")]
+ALL = (youtube, hackernews, posts, toots, lemmy, ptt, releases, grown.diary)
 UNPROVEN = {"hn", "toot", "lemmy", "ptt"}
