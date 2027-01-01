@@ -119,7 +119,7 @@ def run(items, get, budget=170, most=5000):
         cache = json.loads(CACHE.read_text(encoding="utf-8"))
     except Exception:
         cache = {}
-    skip = {"voices", "pod", "rules", "poly", "quake", "launch", "hot", "bsky", "otd", "stats", "mkt", "twco"}
+    skip = {"voices", "pod", "rules", "poly", "quake", "launch", "hot", "bsky", "otd", "stats", "mkt", "twco", "tube", "tubezh", "hn", "skyp", "toot", "lemmy", "ptt", "ghrel", "truth"}
     todo = [i for i in sorted(items, key=lambda i: -i.get("imp", 5)) if i["src"] not in skip and i["link"] not in cache][:most]
     t0, gates, lock = time.time(), {}, threading.Lock()
 

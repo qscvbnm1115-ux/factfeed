@@ -8,7 +8,7 @@ import json, random, re, sys, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-import deeper, local, money
+import deeper, local, money, social
 
 F = [  # id, name, lang, topic, url, hours kept, kind
     ("bbc", "BBC", "en", "全球", "https://feeds.bbci.co.uk/news/world/rss.xml", 72, "新闻"),
@@ -141,7 +141,7 @@ FUTURE_EN = ("2027 forecast", "stock market outlook 2027", "recession forecast",
 def rss(bing_url, now=None):
     """bing_url(words, lang) builds a whole-web Bing News feed URL."""
     out = [dict(id=i, name=n, lang=l, topic=t, feeds=u.split(), hours=h, kind=k, cap=CAPS.get(i, 25)) for i, n, l, t, u, h, k in F]
-    out += money.rss(bing_url) + local.rss()
+    out += money.rss(bing_url) + local.rss() + social.rss(bing_url)
     out += [
         dict(id="twweb", name="台湾全网", lang="zh", topic="台湾", kind="新闻", hours=96, cap=350, feeds=[bing_url(w, "tw") for w in TW]),
         # one source per county, so a small county is never crowded out by Taipei
@@ -179,11 +179,12 @@ API_SOURCES = [
     dict(id="myth", name="大家都以为", lang="en", topic="常见误解"),
     dict(id="mkt", name="行情", lang="zh", topic="价格"), dict(id="twco", name="台湾上市公司公告", lang="zh", topic="第一手公告"),
     dict(id="otd", name="历史上的今天", lang="zh", topic="历史"),
-]
+] + social.SOURCES
 HOT = [("weibo", "微博"), ("zhihu", "知乎"), ("douyin", "抖音"), ("bilibili-hot-search", "B站"), ("toutiao", "今日头条"),
        ("tieba", "百度贴吧"), ("thepaper", "澎湃新闻"), ("hupu", "虎扑"), ("baidu", "百度"), ("ifeng", "凤凰网"),
        ("wallstreetcn-hot", "华尔街见闻"), ("xueqiu-hotstock", "雪球"), ("cankaoxiaoxi", "参考消息"), ("zaobao", "联合早报"),
-       ("kuaishou", "快手"), ("douban", "豆瓣")]
+       ("kuaishou", "快手"), ("douban", "豆瓣"), ("bilibili-hot-video", "B站热门视频"), ("bilibili-ranking", "B站排行榜"), ("tencent-hot", "腾讯新闻"), ("36kr-renqi", "36氪"), ("v2ex", "V2EX"), ("juejin", "掘金"),
+       ("coolapk", "酷安"), ("freebuf", "FreeBuf 安全"), ("kaopu", "靠谱新闻"), ("jin10", "金十数据"), ("gelonghui", "格隆汇"), ("fastbull-news", "法布财经"), ("producthunt", "Product Hunt"), ("iqiyi-hot-ranklist", "爱奇艺")]
 
 
 def pic(u):
@@ -259,6 +260,13 @@ def quakes(get, now):
     return out
 
 
+def said(r):
+    """The headline, and the platform's own sentence about it when there is one."""
+    a, b = r["title"].strip(), ((r.get("extra") or {}).get("hover") or "")
+    b = re.sub(r"\s+", " ", b if isinstance(b, str) else "").strip()
+    return a if len(b) < 12 or b[:12] == a[:12] else f"{a}：{b[:110]}{'……' if len(b) > 110 else ''}"
+
+
 def trends(get, now):
     """Hot lists are headline-only, so each platform becomes digest cards of 8 topics instead of 30 empty cards."""
     def one(k):
@@ -274,7 +282,7 @@ def trends(get, now):
             if len(part) < 4:
                 break
             cards.append(dict(src="hot", kind="热议", title=f"{name}正在聊：{part[0]['title'].strip()}", link=part[0]["url"], pub=name,
-                              points=[r["title"].strip() for r in part], links=[r["url"] for r in part], t=int(now.timestamp()),
+                              points=[said(r) for r in part], links=[r["url"] for r in part], t=int(now.timestamp()),
                               imp=5.5 if n == 0 else 4.0, note="热榜只代表很多人在搜，内容未经证实。"))
         return cards
     with ThreadPoolExecutor(4) as ex:
@@ -337,10 +345,10 @@ def gov_cn(get, now):
 
 
 # How close a card is to the event itself. First-hand means "the source itself is speaking", not "certainly true".
-FIRST = {"europarl", "stats", "fed", "nasa", "un", "wh", "sec", "boe", "nobel", "arxivai", "arxivsp", "gov", "quake", "github"}
+FIRST = {"europarl", "stats", "fed", "nasa", "un", "wh", "sec", "boe", "nobel", "arxivai", "arxivsp", "gov", "quake", "github", "ailabs", "ghblog", "arxivmix", "truth"}
 OFFICIAL = {"europarl", "wh", "fed", "un", "sec", "boe", "gov", "nasa"}
 DEBUNK = re.compile(r"辟谣|被冒充|谣言|不实信息|假消息|假新闻|事实核查|fact.?check|debunk", re.I)
-UNPROVEN = {"hot", "bsky", "masto"}
+UNPROVEN = {"hot", "bsky", "masto"} | social.UNPROVEN
 AGENCY = {"路透": "reuters", "Reuters": "reuters", "美联社": "ap", "Associated Press": "ap", "(AP)": "ap", "法新社": "afp", "AFP": "afp",
           "新华社": "xinhua", "彭博": "bloomberg", "Bloomberg": "bloomberg", "中央社": "cna", "财联社": "cls", "BBC": "bbc", "新华网": "xinhua"}
 RETOLD = re.compile(r"据[^，。]{2,16}(?:报道|消息|援引)|援引|转自|综合.{0,8}报道|according to (?:a report|reports|local media)|reported by|media reports", re.I)
@@ -371,7 +379,7 @@ def provenance(i):
         return "一手"
     if i["src"] in ("horizon", "otd", "sciencedaily", "phys") or RETOLD.search(txt):
         return "转述"
-    return "" if i["src"] in ("poly", "launch") or i.get("kind") in ("观点", "预测") else "报道"
+    return "" if i["src"] in ("poly", "launch", "tube", "tubezh", "skyp") or i.get("kind") in ("观点", "预测") else "报道"
 
 
 def on_this_day(get, now):
@@ -397,5 +405,5 @@ def apis(get, now):
         except Exception as e:  # one API being down must not stop the rest
             print(f"  skip {f.__name__}: {type(e).__name__} {str(e)[:90]}", file=sys.stderr)
             return []
-    with ThreadPoolExecutor(12) as ex:
-        return [i for r in ex.map(run, (money.market, money.twse, money.trending, polymarket, launches, quakes, trends, mastodon, bluesky, github, gov_cn, on_this_day, deeper.podcasts, deeper.rules)) for i in r]
+    with ThreadPoolExecutor(20) as ex:
+        return [i for r in ex.map(run, (money.market, money.twse, money.trending, polymarket, launches, quakes, trends, mastodon, bluesky, github, gov_cn, on_this_day, deeper.podcasts, deeper.rules, *social.ALL)) for i in r]
