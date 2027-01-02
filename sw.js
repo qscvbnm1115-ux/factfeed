@@ -11,7 +11,7 @@ self.addEventListener("fetch", e => {
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
   const key = url.pathname.includes("/data/") ? url.pathname : e.request;   // one saved copy per data file, whatever ?time is added
   // network first for everything, so new versions and new news show up right away
-  e.respondWith(fetch(e.request).then(r => {
+  e.respondWith(fetch(e.request, e.request.mode === "navigate" ? {cache: "no-cache"} : {}).then(r => {
     if (r.ok) { const copy = r.clone(); caches.open(CACHE).then(c => c.put(key, copy)); }
     return r;
   }).catch(() => caches.match(key)));

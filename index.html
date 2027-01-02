@@ -540,6 +540,10 @@ document.addEventListener("visibilitychange",()=>{if(document.visibilityState===
 addEventListener("focus",()=>{if(Date.now()-lastFetch>20000)refresh()});
 setInterval(()=>{if(document.visibilityState==="visible")refresh()},180000);
 load();
+// a phone keeps the app open for days: when it comes back and the screens themselves have changed, load the new ones
+let appV=null;
+const newApp=()=>fetch("data/version.json?"+Date.now(),{cache:"no-store"}).then(r=>r.json()).then(v=>{if(!v.app)return;if(!appV)appV=v.app;else if(appV!==v.app&&!document.querySelector(".sheet.open")&&!talking){save();location.reload()}}).catch(()=>{});
+newApp();document.addEventListener("visibilitychange",()=>{if(document.visibilityState==="visible")newApp()});
 if("serviceWorker" in navigator&&location.protocol==="https:")navigator.serviceWorker.register("sw.js").catch(()=>{});
 }
 </script>

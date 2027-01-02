@@ -585,7 +585,7 @@ def write_feed(items, sources):
     for n, o in enumerate(shelf):
         (OUT.parent / "b" / f"{n}.json").write_text(dump(o), encoding="utf-8")
     OUT.write_text(dump(dict(updated=now, sources=sources, items=slim)), encoding="utf-8")
-    (OUT.parent / "version.json").write_text(dump(dict(updated=now)), encoding="utf-8")
+    (OUT.parent / "version.json").write_text(dump(dict(updated=now, app=hashlib.sha1((OUT.parent.parent / "index.html").read_bytes()).hexdigest()[:10])), encoding="utf-8")
 
 
 def main():
