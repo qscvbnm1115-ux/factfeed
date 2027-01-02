@@ -267,6 +267,9 @@ def said(r):
     return a if len(b) < 12 or b[:12] == a[:12] else f"{a}：{b[:110]}{'……' if len(b) > 110 else ''}"
 
 
+import desk
+
+
 def trends(get, now):
     """Hot lists are headline-only, so each platform becomes digest cards of 8 topics instead of 30 empty cards."""
     def one(k):
@@ -276,6 +279,7 @@ def trends(get, now):
         except Exception as e:
             print(f"  skip hot list {sid}: {e}", file=sys.stderr)
             return []
+        desk.HOTLISTS[name] = [[r["title"].strip(), r["url"]] for r in rows if r.get("title") and r.get("url")]
         cards = []
         for n in range(0, min(len(rows), 30), 15):
             part = rows[n:n + 15]

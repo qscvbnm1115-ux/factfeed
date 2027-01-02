@@ -62,6 +62,7 @@ SOURCES = [
         "stats:https://www.stats.gov.cn/sj/zxfb/", "stats:https://www.stats.gov.cn/sj/zxfb/index_1.html"]),
 ]
 import enrich, grown
+import desk
 import sources as more  # noqa: E402  (world media, whole-web search, forecasts, trends)
 import local, voices
 SOURCES += more.rss(bing_web)
@@ -308,18 +309,28 @@ def outline(item):
     return pts, nums[:4], subj
 
 
+LIMITED = []
+
+
 def translate(lines):
     """Any language -> Simplified Chinese via Google Translate's public endpoint; one request per item."""
     q = "\n".join(l.replace("\n", " ") for l in lines)
     url = "https://translate.googleapis.com/translate_a/single?client=gtx&sl=auto&tl=zh-CN&dt=t"
     form = ("q=" + urllib.parse.quote(q)).encode()     # in the body: Hindi or Arabic would make the address too long
     for attempt in range(4):
+        if LIMITED:
+            return None
         try:
             time.sleep(0.15)
             seg = json.loads(get(url, 15, form))[0]
             out = "".join(x[0] for x in seg if x and x[0]).split("\n")
             return [o.strip() for o in out] if len(out) == len(lines) else None
         except Exception as e:
+            if getattr(e, "code", 0) == 429:      # asked to slow down: stop for the rest of this run, the next one picks up what is left
+                if not LIMITED:
+                    print("  translator asks us to slow down; leaving the rest for the next run", file=sys.stderr)
+                LIMITED.append(1)
+                return None
             if attempt == 3:
                 print(f"  translator: {str(e)[:80]}", file=sys.stderr)
             time.sleep(2 * (attempt + 1))
@@ -355,7 +366,7 @@ def translate_lines(need, budget=600):
     t0, refused = time.time(), []
 
     def work(batch):
-        if time.time() - t0 > budget or len(refused) >= 4:      # four refusals in a row: the translator wants a rest, the next run picks up what is left
+        if time.time() - t0 > budget or LIMITED or len(refused) >= 4:      # four refusals in a row: the translator wants a rest, the next run picks up what is left
             return []
         zh = translate(batch)
         if zh is None and not translate(["Good morning."]):      # not a line count out of step, but no answer at all
@@ -716,6 +727,7 @@ def main():
             i["from_lang"] = local.LANGS[i["src"]]
     related(items)
     write_feed(items, sources)
+    desk.build(items, get, lambda ls: translate_lines(ls, 60), OUT.parent / "social.json", int(now.timestamp()))
     print(f"wrote {len(items)} items to {OUT}", file=sys.stderr)
     if not items:
         sys.exit(1)

@@ -77,11 +77,11 @@ details{margin:0 0 14px;font-size:15px}summary{min-height:44px;display:flex;alig
 .acts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .acts button{min-height:46px;border:1px solid var(--line);border-radius:10px;font-size:15px;font-weight:600}.acts .on{background:#e11d48;border-color:#e11d48;color:#fff}
 
-nav{position:fixed;left:0;right:0;bottom:0;z-index:10;height:var(--nav);padding:0 max(8px,calc(50vw - 340px)) var(--sb);display:grid;grid-template-columns:1fr 1fr 1.5fr 1fr 1fr;align-items:center;gap:4px;background:var(--bg);border-top:1px solid var(--line)}
+nav{position:fixed;left:0;right:0;bottom:0;z-index:10;height:var(--nav);padding:0 max(8px,calc(50vw - 340px)) var(--sb);display:grid;grid-template-columns:1fr 1fr 1fr 1.5fr 1fr 1fr;align-items:center;gap:4px;background:var(--bg);border-top:1px solid var(--line)}
 nav button{height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:12.5px;line-height:1.3;gap:2px;font-weight:600;border-radius:12px}
 nav svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 nav .next{background:var(--ink);color:var(--bg);flex-direction:row;font-size:16px;font-weight:800;height:46px;gap:4px}
-nav .on{color:#e11d48}nav .spin svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
+@media(max-width:430px){nav{gap:1px}nav .next{font-size:15px}nav .next svg{display:none}}nav .on{color:#e11d48}nav .spin svg{animation:spin 1s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}
 #bar{position:fixed;top:0;left:0;height:4px;background:#ffd60a;z-index:12;width:0;transition:width .4s}
 .toast,#fresh{position:fixed;left:50%;top:calc(var(--st) + 16px);transform:translate(-50%,-90px);background:#111;color:#fff;font-weight:700;padding:11px 18px;border-radius:99px;z-index:30;transition:transform .3s;white-space:nowrap;font-size:15px;box-shadow:0 4px 18px rgba(0,0,0,.35)}
 #fresh{background:#e11d48;z-index:13;min-height:44px;visibility:hidden}.toast.show,#fresh.show{transform:translate(-50%,0);visibility:visible}
@@ -95,6 +95,9 @@ nav .on{color:#e11d48}nav .spin svg{animation:spin 1s linear infinite}@keyframes
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 14px}.chips button,.chips a{border:1px solid var(--line);border-radius:99px;padding:0 15px;min-height:44px;font-size:15px;display:inline-flex;align-items:center;gap:5px;text-decoration:none;font-weight:600}
 .chips [aria-pressed=true]{background:var(--ink);color:var(--bg)}.chips small{opacity:.65;font-weight:400}
 .stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px 10px;margin:8px 0 6px}.stats b{display:block;font-size:30px;line-height:1.15;font-weight:800;font-variant-numeric:tabular-nums}.stats span{font-size:14px;color:var(--dim)}
+.desk input{width:100%;min-height:48px;border:1px solid var(--line);border-radius:12px;background:var(--soft);color:var(--ink);padding:0 14px;font:inherit;font-size:16px}#dplat{flex-wrap:nowrap;overflow-x:auto;margin:0 -18px 14px;padding:0 18px 4px;scrollbar-width:none}#dplat::-webkit-scrollbar{display:none}#dplat button{flex:none}.deskrow{display:flex;gap:8px;margin:0 0 14px}.deskrow input{flex:1;min-width:0;margin:0}.deskrow button{border-radius:12px;padding:0 16px;min-height:48px;background:var(--ink);color:var(--bg);font-weight:800;flex:none}
+.post{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0 0 16px}.post iframe{width:100%;border:0;border-radius:10px;display:block;background:#fff}.post>p{margin:0 0 10px;font-size:15px;line-height:1.55;overflow-wrap:anywhere}.post .chips{margin:12px 0 0}
+.top{list-style:none;margin:0 0 8px;padding:0;counter-reset:n}.top li{counter-increment:n;border-top:1px solid var(--line)}.top a{display:grid;grid-template-columns:30px minmax(0,1fr);padding:11px 0;text-decoration:none;color:inherit;font-size:16px;line-height:1.45;font-weight:600}.top a:before{content:counter(n);color:var(--dim);font-weight:700}.top small{display:block;grid-column:2;color:var(--dim);font-weight:400;font-size:13.5px;margin-top:2px}
 .close{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--sb) + 14px);width:min(420px,calc(100vw - 36px));background:var(--ink);color:var(--bg);font-weight:800;border-radius:12px;min-height:52px;z-index:2}
 .tip{background:#ffd60a;color:#111;display:flex;flex-direction:column;justify-content:center;padding:40px 26px calc(var(--nav) + 30px)}
 .tip h2{font-size:clamp(34px,10vw,54px);line-height:1.12}.tip p{font-size:19px;line-height:1.7;margin:18px 0 0}
@@ -110,6 +113,7 @@ nav .on{color:#e11d48}nav .spin svg{animation:spin 1s linear infinite}@keyframes
 <nav aria-label="操作">
  <button id="refreshBtn"><svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>刷新</button>
  <button id="ask"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>搜索</button>
+ <button id="social"><svg viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-5A8 8 0 1 1 21 12z"/></svg>社交</button>
  <button class="next" id="next">下一条<svg viewBox="0 0 24 24"><path d="M12 5v14M6 13l6 6 6-6"/></svg></button>
  <button id="listen"><svg viewBox="0 0 24 24"><path d="M4 14v-2a8 8 0 0 1 16 0v2M4 14h3v6H5a1 1 0 0 1-1-1zM20 14h-3v6h2a1 1 0 0 0 1-1z"/></svg><span>听</span></button>
  <button id="mine"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span id="words">我的</span></button>
@@ -123,6 +127,17 @@ nav .on{color:#e11d48}nav .spin svg{animation:spin 1s linear infinite}@keyframes
  <div class="chips" id="hotq"></div>
  <p class="lead" id="olLead"></p>
  <div class="rel" id="olBody"></div>
+ <button class="close" data-close>继续刷</button>
+</div>
+<div class="sheet desk" id="desk" role="dialog" aria-label="社交台">
+ <h1>社交台</h1>
+ <p class="lead">看到好贴文不用截图。复制链接，贴在这里，就能看、能存、能查真假。</p>
+ <div class="deskrow"><input id="dq" type="search" placeholder="贴上链接，或输入想搜的话题" aria-label="贴上链接或输入话题"><button data-act="paste">贴上</button></div>
+ <div id="dpost"></div>
+ <div id="dmine"></div>
+ <h3>各平台现在最热</h3>
+ <div class="chips" id="dplat"></div>
+ <div id="dtop"></div>
  <button class="close" data-close>继续刷</button>
 </div>
 <div class="sheet" id="me" role="dialog" aria-label="我的">
@@ -366,6 +381,7 @@ function listen(on){talking=on;$("#listen").classList.toggle("on",on);$("#listen
 function openSheet(id){
  if(id==="outline"){$("#olq").value="";$("#hotq").innerHTML=["AI","GitHub","YouTube","B站","视频","学科新闻","股市","台股","美股","黄金","比特币","房价","骗局","财报","台湾","罢工","游行","川普","习近平","议会","赖清德","俄罗斯","古巴","人工智能","诈骗","地震","考古","宇宙","恐龙","史记","未证实","当地声音","破误解"].concat(data.sources.filter(s=>/^tw\d/.test(s.id)&&s.n).map(s=>s.name)).map(q=>`<button data-q="${q}">${q}</button>`).join("");
   $("#subs").innerHTML=know&&know.subs?`<h3>按学科逛（${know.cards.toLocaleString()} 条）</h3><div class="chips">${Object.entries(know.subs).map(([s,n])=>`<button data-sub="${esc(s)}">${esc(s)} <small>${n.toLocaleString()}</small></button>`).join("")}</div>`:"";outline("");index()}
+ if(id==="desk")desk();
  if(id==="me"){leave();
   $("#stats").innerHTML=[[(st.words||0).toLocaleString(),"今天读的字"],[Math.floor((st.secs||0)/60),"今天分钟"],[st.todayRead||0,"今天条数"],[(st.allWords||0).toLocaleString(),"累计字数"],[st.streak||0,"连续天数"],[st.total||0,"累计条数"]].map(([b,s])=>`<div><b>${b}</b><span>${s}</span></div>`).join("");
   $("#size").innerHTML=["小","中","大","特大"].map((x,n)=>`<button data-size="${n}" aria-pressed="${n===(st.size??1)}">${x}</button>`).join("");
@@ -395,6 +411,62 @@ function jump(i){
  let n=[...document.querySelectorAll(".card[data-id]")].find(c=>c.dataset.id===i.id);
  if(!n){const at=list.indexOf(i);if(at>=0)list.splice(at,1);list.splice(shown,0,i);more(shown+1);n=document.querySelector(`.card[data-i="${shown-1}"]`)}
  n.scrollIntoView();more(shown+4);setTimeout(()=>{if(cur===n||Math.abs(n.getBoundingClientRect().top)<400)n.scrollIntoView()},350)}
+// ---- 社交台: every platform's hot list, one search for all of them, and any post opened from its link
+let dData=null,dPlat="",dNow="";
+const enc=encodeURIComponent;
+const SEEK=[["推特 X",q=>"https://x.com/search?q="+q],["Facebook",q=>"https://www.facebook.com/search/top?q="+q],["Instagram",q=>"https://www.instagram.com/explore/search/keyword/?q="+q],["Threads",q=>"https://www.threads.com/search?q="+q],["YouTube",q=>"https://www.youtube.com/results?search_query="+q],["TikTok",q=>"https://www.tiktok.com/search?q="+q],["B站",q=>"https://search.bilibili.com/all?keyword="+q],["微博",q=>"https://s.weibo.com/weibo?q="+q],["抖音",q=>"https://www.douyin.com/search/"+q],["小红书",q=>"https://www.xiaohongshu.com/search_result?keyword="+q],["知乎",q=>"https://www.zhihu.com/search?type=content&q="+q],["微信文章",q=>"https://weixin.sogou.com/weixin?type=2&query="+q],["快手",q=>"https://www.kuaishou.com/search/video?searchKey="+q],["百度贴吧",q=>"https://tieba.baidu.com/f/search/res?qw="+q],["豆瓣",q=>"https://www.douban.com/search?q="+q],["Dcard",q=>"https://www.dcard.tw/search?query="+q],["PTT",q=>"https://www.pttweb.cc/search?q="+q],["Reddit",q=>"https://www.reddit.com/search/?q="+q],["LinkedIn",q=>"https://www.linkedin.com/search/results/content/?keywords="+q],["Bluesky",q=>"https://bsky.app/search?q="+q],["Mastodon",q=>"https://mastodon.social/search?q="+q],["Pinterest",q=>"https://www.pinterest.com/search/pins/?q="+q],["Tumblr",q=>"https://www.tumblr.com/search/"+q],["Quora",q=>"https://www.quora.com/search?q="+q],["Twitch",q=>"https://www.twitch.tv/search?term="+q],["Discord 社群",q=>"https://discord.com/servers?query="+q],["Niconico",q=>"https://www.nicovideo.jp/search/"+q],["Hacker News",q=>"https://hn.algolia.com/?q="+q]];
+const FACT=[["台湾事实查核中心",q=>"https://tfc-taiwan.org.tw/?s="+q],["Cofacts 真的假的",q=>"https://cofacts.tw/search?type=messages&q="+q],["谷歌查核搜索",q=>"https://toolbox.google.com/factcheck/explorer/search/"+q],["全网新闻",q=>"https://www.bing.com/news/search?q="+q]];
+const links=(L,q)=>'<div class="chips">'+L.map(([n,f])=>`<a href="${esc(f(enc(q)))}" target="_blank" rel="noopener">${n}</a>`).join("")+"</div>";
+// [platform, address of its official player or embed (null: the platform offers none), height]
+function embedOf(u){
+ let h,p,m;try{const x=new URL(u);h=x.hostname.replace(/^(www|m|mobile|web)\./,"");p=x.pathname;
+  const is=(...d)=>d.some(y=>h===y||h.endsWith("."+y));
+  if(is("x.com","twitter.com")){m=p.match(/status(?:es)?\/(\d+)/);return["推特 X",m&&"https://platform.twitter.com/embed/Tweet.html?lang=zh-cn&dnt=true&id="+m[1],620]}
+  if(is("youtube.com","youtu.be")){m=h==="youtu.be"?p.slice(1):x.searchParams.get("v")||(p.match(/\/(?:shorts|live|embed)\/([\w-]+)/)||[])[1];return["YouTube",m&&"https://www.youtube-nocookie.com/embed/"+enc(m)+"?playsinline=1&rel=0&cc_load_policy=1&cc_lang_pref=zh-Hans",p.includes("/shorts/")?600:0]}
+  if(is("bilibili.com")){m=p.match(/(BV\w+)/);return["B站",m&&"https://player.bilibili.com/player.html?autoplay=0&high_quality=1&bvid="+m[1],0]}
+  if(is("facebook.com","fb.watch")){const v=/\/(videos|watch|reel)\b|\/share\/[vr]\//.test(p)||h==="fb.watch";return["Facebook","https://www.facebook.com/plugins/"+(v?"video":"post")+".php?show_text=true&width=350&href="+enc(u),640]}
+  if(is("instagram.com")){m=p.match(/\/(p|reel|tv)\/([\w-]+)/);return["Instagram",m&&`https://www.instagram.com/${m[1]}/${m[2]}/embed/captioned/`,760]}
+  if(is("threads.com","threads.net")){m=p.match(/^\/(@[\w.]+)\/post\/([\w-]+)/);return["Threads",m&&`https://www.threads.com/${m[1]}/post/${m[2]}/embed`,560]}
+  if(is("tiktok.com")){m=p.match(/\/video\/(\d+)/);return["TikTok",m&&"https://www.tiktok.com/player/v1/"+m[1]+"?description=1",640]}
+  if(is("douyin.com")){m=(p.match(/\/video\/(\d+)/)||[])[1]||x.searchParams.get("modal_id");return["抖音",m&&/^\d+$/.test(m)?"https://open.douyin.com/player/video?autoplay=0&vid="+m:null,640]}
+  if(is("reddit.com")){m=p.match(/^\/r\/\w+\/comments\/\w+/);return["Reddit",m&&"https://embed.reddit.com"+m[0]+"/?embed=true",520]}
+  if(h==="t.me"){m=p.match(/^\/(?:s\/)?(\w+)\/(\d+)/);return["Telegram",m&&`https://t.me/${m[1]}/${m[2]}?embed=1&mode=tme`,480]}
+  if(is("linkedin.com")){m=(p.match(/(activity|share|ugcPost)[-:](\d+)/));return["LinkedIn",m&&`https://www.linkedin.com/embed/feed/update/urn:li:${m[1]}:${m[2]}`,620]}
+  if(is("pinterest.com")){m=p.match(/\/pin\/(?:.*--)?(\d+)/);return["Pinterest",m&&"https://assets.pinterest.com/ext/embed.html?id="+m[1],620]}
+  if(is("nicovideo.jp")){m=p.match(/watch\/(\w+)/);return["Niconico",m&&"https://embed.nicovideo.jp/watch/"+m[1],0]}
+  if(is("vimeo.com")){m=p.match(/^\/(\d+)/);return["Vimeo",m&&"https://player.vimeo.com/video/"+m[1],0]}
+  if(h==="open.spotify.com"){m=p.match(/(track|episode|show|album|playlist)\/(\w+)/);return["Spotify",m&&`https://open.spotify.com/embed/${m[1]}/${m[2]}`,240]}
+  if(h==="bsky.app"){m=p.match(/^\/profile\/([^/]+)\/post\/(\w+)/);return["Bluesky",m&&["bsky",m[1],m[2]],480]}
+  if(/^\/@[\w.]+(@[\w.]+)?\/\d+$/.test(p))return["Mastodon",`https://${x.host}${p}/embed`,480];
+  for(const [d,n] of [["weibo.com","微博"],["weibo.cn","微博"],["xiaohongshu.com","小红书"],["xhslink.com","小红书"],["zhihu.com","知乎"],["kuaishou.com","快手"],["b23.tv","B站"],["weixin.qq.com","微信"],["dcard.tw","Dcard"],["ptt.cc","PTT"],["douban.com","豆瓣"]])if(is(d))return[n,null,0];
+  return[h,null,0]}catch(e){return null}}
+const urlIn=s=>(s.match(/https?:\/\/[^\s"'<>，。！？、）】]+/)||[])[0];
+function dGo(s,stay){
+ s=s.trim();const box=$("#dpost");if(!s){dNow="";box.innerHTML="";return}
+ const u=urlIn(s);if(!u){dNow="";box.innerHTML=`<h3>在所有平台搜「${esc(s)}」</h3>${links(SEEK,s)}<div class="chips"><button data-act="seek" data-w="${esc(s)}">在事实快刷里搜</button></div>`;return}
+ const e=embedOf(u),kept=(st.posts||[]).find(p=>p.u===u);if(!e)return;
+ if(stay&&dNow===u){const k=box.querySelector("[data-act=keep]");if(k){k.textContent=kept?"已存，点一下删掉":"存起来";kept?k.dataset.off=1:delete k.dataset.off}return}
+ dNow=u;const said=(s.replace(u,"").replace(/复制.{0,12}打开.{0,20}|看看|分享自.*$/g,"").trim()||(kept&&kept.x)||"").slice(0,300);
+ box.innerHTML=`<div class="post"><p><strong>${esc(e[0])}</strong>${e[1]?"":"　这个链接不能直接放进来，点「打开原文」看。文字可以贴在下面查真假。"}</p><div id="dframe"></div><div class="chips"><a href="${esc(u)}" target="_blank" rel="noopener">打开原文</a><button data-act="keep" data-u="${esc(u)}"${kept?" data-off=1":""}>${kept?"已存，点一下删掉":"存起来"}</button></div><h3>查真假</h3><div class="deskrow"><input id="dsay" placeholder="贴一句贴文里的话，或几个关键词" aria-label="要查的话" value="${esc(said)}"><button data-act="check">查</button></div><div id="dfact"></div></div>`;
+ const put=a=>{const f=document.createElement("iframe");f.src=a;f.title=e[0]+" 贴文";f.allow="autoplay; encrypted-media; picture-in-picture; fullscreen";f.allowFullscreen=true;f.referrerPolicy="strict-origin-when-cross-origin";f.style.cssText=e[2]?`height:${e[2]}px`:"aspect-ratio:16/9";$("#dframe").replaceChildren(f)};
+ if(Array.isArray(e[1]))fetch("https://public.api.bsky.app/xrpc/app.bsky.actor.getProfile?actor="+enc(e[1][1])).then(r=>r.json()).then(j=>{if(dNow===u&&j.did)put(`https://embed.bsky.app/embed/${j.did}/app.bsky.feed.post/${e[1][2]}`)}).catch(()=>{});
+ else if(e[1])put(e[1]);
+ if(said)dCheck(said)}
+// how much of the sentence turns up in the news already collected; word pairs, so wording may differ
+function dCheck(s){
+ const grams=t=>{t=norm(t);const g=new Set(t.match(/[a-z][a-z'-]{3,}/g)||[]);for(const r of t.match(/[\u4e00-\u9fff]+/g)||[])for(let k=0;k<r.length-1;k++)g.add(r.slice(k,k+2));return g};
+ const g=[...grams(s)],hit=[];if(g.length){const ok=new Set(["新闻","核查",undefined]);
+  for(const i of byId.values()){if(!ok.has(i.kind)||i.src==="wiki")continue;const t=norm(T(i)+" "+i.title+" "+P(i).join(" "));let n=0;for(const x of g)if(t.includes(x))n++;const r=n/g.length;if(r>=(g.length<4?1:g.length<12?.6:.4))hit.push([r+(i.kind==="核查"?.3:0),i])}}
+ hit.sort((a,b)=>b[0]-a[0]);const top=hit.slice(0,6),fc=top.some(x=>x[1].kind==="核查");
+ $("#dfact").innerHTML=`<p class="lead">${!top.length?"这几天收进来的新闻里，没有找到相关报道。不代表是假的，但先别信，再到下面几个地方查。":(fc?"有查核报告，先看它怎么说。":"找到内容相近的报道，请对照看说的是不是同一件事。")}</p><div class="rel">${top.map(x=>row(x[1],'data-act="rel"')).join("")}</div><h3>再到这里查</h3>${links(FACT,s.slice(0,60))}`}
+function dMine(){const p=st.posts||[];$("#dmine").innerHTML=p.length?`<h3>我存的贴文（${p.length}）</h3><div class="rel">${p.map(x=>`<button class="no" data-act="post" data-u="${esc(x.u)}"><span><strong>${esc(x.x||(embedOf(x.u)||["贴文"])[0]+" 贴文")}</strong><small>${esc(x.u)}</small></span></button>`).join("")}</div>`:""}
+function dTop(){if(!dData)return;const L=dData.lists,all=!dPlat,show=all?L:L.filter(l=>l.n===dPlat);
+ const sl=$("#dplat").scrollLeft;$("#dplat").innerHTML=`<button data-act="plat" data-p="" aria-pressed="${all}">全部</button>`+L.map(l=>`<button data-act="plat" data-p="${esc(l.n)}" aria-pressed="${l.n===dPlat}">${esc(l.n)}</button>`).join("");$("#dplat").scrollLeft=sl;
+ $("#dtop").innerHTML=`<p class="lead">更新于 ${ago(dData.updated)}。热榜只代表很多人在看，没有查证过。</p>`+show.map(l=>`<h3>${esc(l.n)}</h3><ol class="top">${l.r.slice(0,all?6:60).map(r=>`<li><a href="${esc(r[1])}" target="_blank" rel="noopener">${esc(r[0])}${r[2]?`<small>${esc(r[2])}</small>`:""}</a></li>`).join("")}</ol>${all&&l.r.length>6?`<div class="chips"><button data-act="plat" data-p="${esc(l.n)}">看全部 ${l.r.length} 条</button></div>`:""}`).join("")}
+function desk(){dMine();dTop();fetch("data/social.json?"+Date.now(),{cache:"no-store"}).then(r=>r.ok?r.json():null).then(j=>{if(j){dData=j;dTop()}else if(!dData)$("#dtop").innerHTML='<p class="lead">热榜还没准备好，过几分钟再看。</p>'}).catch(()=>{if(!dData)$("#dtop").innerHTML='<p class="lead">没连上，检查网络再打开一次。</p>'})}
+// 分享 → 事实快刷 (Android, once the app is on the home screen)
+function shared(){const q=new URLSearchParams(location.search),s=["title","text","url"].map(k=>q.get(k)).filter((x,n,a)=>x&&a.indexOf(x)===n).join(" ");if(!s)return;history.replaceState(null,"",location.pathname);openSheet("desk");$("#dq").value=s;dGo(s)}
+let dT=0;document.addEventListener("input",e=>{if(e.target.id==="dq"){clearTimeout(dT);dT=setTimeout(()=>dGo(e.target.value),350)}});
 let olT=0;document.addEventListener("input",e=>{if(e.target.id==="olq"){clearTimeout(olT);olT=setTimeout(()=>outline(e.target.value),200)}});
 function closeSheets(){document.querySelectorAll(".sheet.open").forEach(s=>s.classList.remove("open"))}
 function toggleSave(el,x,y){const i=list[+el.dataset.i];if(!i)return;
@@ -411,7 +483,7 @@ let lastTap=0;
 document.addEventListener("click",e=>{
  const t=e.target.closest("[data-act],[data-src],[data-close],[data-q],[data-sub],[data-size],#again,nav button");
  if(!t){const h=e.target.closest(".card[data-id] .hero,.card[data-id] .txt");if(h){const c=h.closest(".card"),now=Date.now();if(now-lastTap<320){const r=c.getBoundingClientRect();toggleSave(c,e.clientX-r.left,e.clientY-r.top)}lastTap=now}return}
- if(t.id==="next")return next();if(t.id==="ask")return openSheet("outline");if(t.id==="mine")return openSheet("me");if(t.id==="refreshBtn")return void refresh(true);if(t.id==="listen")return listen(!talking);
+ if(t.id==="next")return next();if(t.id==="ask")return openSheet("outline");if(t.id==="mine")return openSheet("me");if(t.id==="social")return openSheet("desk");if(t.id==="refreshBtn")return void refresh(true);if(t.id==="listen")return listen(!talking);
  if(t.id==="again"){st.read={};wildDone=false;wildMiss=0;cur=null;render();return}
  if(t.dataset.close!=null)return closeSheets();
  if(t.dataset.q){$("#olq").value=t.dataset.q;outline(t.dataset.q);return}
@@ -421,6 +493,12 @@ document.addEventListener("click",e=>{
  const c=t.closest(".card"),i=c&&list[+c.dataset.i],a=t.dataset.act;
  if(a==="rel"||a==="bg"){e.preventDefault();const x=byId.get(t.dataset.id)||st.saved[t.dataset.id];closeSheets();if(x)jump(x);return}
  if(a==="know"){kFile(t.dataset.f).then(cs=>{let x=cs[+t.dataset.n];if(!x)return toast("没连上，再试一次");x=byId.get(x.id)||x;if(!byId.has(x.id)){byId.set(x.id,x);lib.push(x)}closeSheets();jump(x)});return}
+ if(a==="paste"){navigator.clipboard&&navigator.clipboard.readText?navigator.clipboard.readText().then(x=>{$("#dq").value=x.trim();dGo(x)},()=>{$("#dq").focus();toast("长按输入框，选「粘贴」")}):($("#dq").focus(),toast("长按输入框，选「粘贴」"));return}
+ if(a==="plat"){dPlat=t.dataset.p;dTop();return}
+ if(a==="keep"){const u=t.dataset.u,ps=st.posts=(st.posts||[]).filter(p=>p.u!==u);if(t.dataset.off==null){ps.unshift({u,x:($("#dsay")||{}).value||"",t:Date.now()});toast("存好了，在社交台里随时能看")}save();dMine();if(dNow===u)dGo(u,true);return}
+ if(a==="post"){$("#dq").value=t.dataset.u;dGo(t.dataset.u);$("#desk").scrollTop=0;return}
+ if(a==="check"){const x=$("#dsay").value.trim();if(!x)return toast("先贴一句贴文里的话");dCheck(x);return}
+ if(a==="seek"){openSheet("outline");$("#olq").value=t.dataset.w;outline(t.dataset.w);$("#desk").classList.remove("open");return}
  if(a==="more"){c.querySelector(".txt").classList.remove("clip");t.hidden=true}
  if(a==="play"){t.parentElement.innerHTML=`<iframe src="https://www.youtube-nocookie.com/embed/${encodeURIComponent(t.dataset.v)}?autoplay=1&playsinline=1&rel=0&cc_load_policy=1&cc_lang_pref=zh-Hans" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen title="影片"></iframe>`;return}
  if(a==="save")toggleSave(c);if(a==="like")tune(i,true);if(a==="less")tune(i,false);
@@ -440,7 +518,7 @@ async function load(){
  data.items.forEach(i=>{if(st.saved[i.id]===1)st.saved[i.id]=i});   // older versions saved only a mark
  try{const r=await fetch("data/library.json");if(r.ok)lib=(await r.json()).items}catch(e){}
  await learn(2);
- size();render();
+ size();render();shared();
 }
 async function refresh(manual){
  if(!data)return load();
