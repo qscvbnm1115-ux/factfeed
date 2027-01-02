@@ -216,7 +216,7 @@ def seek_sites(S, live, most=8):
         if i["src"] in ("masto", "lemmy") or (i.get("also") and i["src"] in ("sweep", "webzh", "weben", "twweb", "money", "moneyen", "moneytw", "aizh", "aien", "disczh")):
             h = host(i["link"]); vote[h] += .5; stories[h] += 1; why.setdefault(h, "别家证实过它的报道" if i.get("also") else "社交网络热传")
     have = known() | {host(f["url"]) for f in S["feeds"]} | set(S["dropped"])
-    ok = [h for h, n in vote.most_common(600) if stories[h] >= 2 and n >= 1 and h and h not in have and not NEVER.search(h)]      # one lucky story is not enough
+    ok = [h for h, n in vote.most_common(600) if stories[h] >= 3 and n >= 1 and h and h not in have and not NEVER.search(h)]      # one lucky story is not enough
     a, b = [h for h in ok if why[h] == "读者票选"][:30], [h for h in ok if why[h] != "读者票选"][:30]
     cand = [h for n in range(30) for L in (b, a) for h in L[n:n + 1]]          # newsrooms and readers' favourites in turn
 
@@ -259,8 +259,9 @@ def seek_tubes(S, most=5):
                 continue
             have.add(cid)
             x = get(f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}").decode("utf-8", "ignore")
+            told = sum(len(re.sub(r'https?:\S+|[#@]\S+', '', html.unescape(d))) > 250 for d in re.findall(r'<media:description>(.*?)</media:description>', x, re.S))      # a channel that explains its videos, not one lucky advert
             views, days = sorted(map(int, re.findall(r'statistics views="(\d+)"', x))), re.findall(r"<published>(\S+?)</published>", x)[1:]
-            if len(views) < 5 or views[len(views) // 2] < 30000 or not days or NOW.timestamp() - social.iso(max(days)) > 60 * 86400:
+            if len(views) < 5 or told < 5 or views[len(views) // 2] < 30000 or not days or NOW.timestamp() - social.iso(max(days)) > 60 * 86400:
                 S["dropped"][cid] = DAY
                 continue
             added.append(dict(kind="自动发现", name=name, cid=cid, since=DAY, zero=0))

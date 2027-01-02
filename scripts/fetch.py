@@ -319,7 +319,9 @@ def translate(lines):
             seg = json.loads(get(url, 15, form))[0]
             out = "".join(x[0] for x in seg if x and x[0]).split("\n")
             return [o.strip() for o in out] if len(out) == len(lines) else None
-        except Exception:
+        except Exception as e:
+            if attempt == 3:
+                print(f"  translator: {str(e)[:80]}", file=sys.stderr)
             time.sleep(2 * (attempt + 1))
     return None
 
@@ -350,12 +352,16 @@ def translate_lines(need, budget=600):
         cur.append(l); size += len(l) + 1
     if cur:
         batches.append(cur)
-    t0 = time.time()
+    t0, refused = time.time(), []
 
     def work(batch):
-        if time.time() - t0 > budget:
+        if time.time() - t0 > budget or len(refused) >= 4:      # four refusals in a row: the translator wants a rest, the next run picks up what is left
             return []
         zh = translate(batch)
+        if zh is None and not translate(["Good morning."]):      # not a line count out of step, but no answer at all
+            refused.append(1)
+            return []
+        refused.clear()
         if zh is None and len(batch) > 1:  # line count got out of step: fall back to halves
             mid = len(batch) // 2
             return work(batch[:mid]) + work(batch[mid:])
