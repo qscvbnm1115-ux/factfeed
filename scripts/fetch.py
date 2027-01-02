@@ -524,15 +524,17 @@ POOL = OUT.parent / "pool.json"
 def pooled(items, now, days=5, most=5000):
     """Whole-web finds from earlier runs, so the feed keeps growing instead of only showing the latest search page."""
     try:
-        old = json.loads(POOL.read_text(encoding="utf-8"))
+        saved = json.loads(POOL.read_text(encoding="utf-8"))
     except Exception:
-        old = []
+        saved = []
+    saved = saved if isinstance(saved, dict) else {"pool": saved}      # older runs saved only the list
+    old = saved.get("pool", [])
     have, t = {i["link"] for i in items}, now.timestamp()
     keep = [i for i in old if i["link"] not in have and t - (i.get("t") or 0) < days * 86400]
     pool = [i for i in items if i["src"] in WEB] + keep
     pool.sort(key=lambda i: -(i.get("t") or 0))
     pool = pool[:most]
-    POOL.write_text(json.dumps([{k: v for k, v in i.items() if k not in ("nums", "subj")} | {"nums": i["nums"], "subj": i["subj"]} for i in pool],
+    POOL.write_text(json.dumps(saved | {"pool": [{k: v for k, v in i.items() if k not in ("nums", "subj")} | {"nums": i["nums"], "subj": i["subj"]} for i in pool]},
                                ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     back = {i["link"] for i in pool}
     print(f"pool: {len(pool)} whole-web items, {len(keep)} from earlier runs", file=sys.stderr)

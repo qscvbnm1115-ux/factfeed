@@ -27,21 +27,36 @@ def sentences(lines, most=10):
     return out[:most]
 
 
-def youtube(get, now):
-    """From each channel: its two most watched videos of the last twelve days, and the best watched of its recent ones."""
+KEPT = Path(__file__).resolve().parent.parent / "data" / "pool.json"      # survives between runs
+
+
+def youtube(get, now, each=18):
+    """A few channels per run, those asked longest ago first; what the others had last time is kept. Asking all of them every time got us refused.
+    From each channel: its two most watched videos of the last twelve days, and the best watched of its recent ones."""
     t0 = now.timestamp()
+
+    try:
+        pool = json.loads(KEPT.read_text(encoding="utf-8"))
+    except Exception:
+        pool = []
+    pool = pool if isinstance(pool, dict) else {"pool": pool}
+    known, refused = pool.get("tubes", {}), []
 
     def one(c):
         kind, name, cid = c
-        for again in (0, 1):
-            try:
-                r = ET.fromstring(get(f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}", 20))
-                break
-            except Exception as e:      # this address answers 404 now and then for channels that are fine
-                if again:
-                    print(f"  skip channel {name}: {str(e)[:60]}", file=sys.stderr)
-                    return []
-                time.sleep(2)
+        if len(refused) >= 4:      # it wants a rest: leave the others for the next run
+            return
+        time.sleep(1)
+        try:
+            r = ET.fromstring(get(f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}", 20))
+        except Exception as e:
+            print(f"  skip channel {name}: {str(e)[:60]}", file=sys.stderr)
+            refused.append(1)
+            known[cid] = {"at": t0, "cards": known.get(cid, {}).get("cards", [])}
+            return
+        known[cid] = {"at": t0, "cards": cards(kind, name, r)}
+
+    def cards(kind, name, r):
         vs, often = [], {}
         for e in r.iter(A + "entry"):         # lines a channel puts under every video say nothing about this one
             for l in {l.strip() for l in (e.findtext(f".//{M}description") or "").split("\n")}:
@@ -62,8 +77,14 @@ def youtube(get, now):
         return [dict(src="tubezh" if v[6] else "tube", kind="视频", title=v[2], points=v[4], link=v[3], video=v[5], pub="YouTube · " + name, img=f"https://i.ytimg.com/vi/{v[5]}/hqdefault.jpg", t=v[1], prov="一手" if first else "",
                      imp=round(4.2 + min(2.8, max(0, math.log10(v[0] + 1) - 3.5)) + (.4 if first or kind in ("AI", "钱与经济") else 0), 1),
                      note=f"已播放 {ms(v[0])}次。{'' if v[6] else '英文影片，这里是中文简介。'}" + ("官方自己发的，带着官方立场。" if first else "频道是挑选过的，但观点属于作者自己。")) for v in pick]
-    with ThreadPoolExecutor(12) as ex:
-        return [c for r in ex.map(one, TUBES) for c in r]
+    turn = sorted(TUBES, key=lambda c: known.get(c[2], {}).get("at", 0))[:each]
+    with ThreadPoolExecutor(2) as ex:
+        list(ex.map(one, turn))
+    ids = {c[2] for c in TUBES}
+    pool["tubes"] = {k: v for k, v in known.items() if k in ids}
+    KEPT.write_text(json.dumps(pool, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    print(f"  youtube: asked {len(turn)} channels, {len(refused)} refused, {len(pool['tubes'])} of {len(ids)} known", file=sys.stderr)
+    return [dict(c) for v in pool["tubes"].values() for c in v["cards"]]
 
 
 def hackernews(get, now):
