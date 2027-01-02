@@ -6,6 +6,7 @@ Pages already read come from data/articles.json, so each run only visits new lin
 import html, json, re, sys, threading, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from disk import dump, load
 
 CACHE = Path(__file__).resolve().parent.parent / "data" / "articles.json"
 ZH_MAX, EN_MAX = 720, 1900
@@ -19,7 +20,10 @@ BOILER = re.compile(
 def decode(b):
     m = re.search(rb"charset=[\"']?([\w-]+)", b[:3000], re.I)
     enc = (m.group(1).decode() if m else "utf-8").lower()
-    return b.decode({"gb2312": "gb18030", "gbk": "gb18030"}.get(enc, enc) if enc.isascii() else "utf-8", "ignore")
+    try:
+        return b.decode({"gb2312": "gb18030", "gbk": "gb18030"}.get(enc, enc), "ignore")
+    except LookupError:       # a page may name an encoding that does not exist
+        return b.decode("utf-8", "ignore")
 
 
 def text(s):
@@ -115,10 +119,7 @@ def readme(md):
 
 def run(items, get, budget=170, most=5000):
     """Sets body[] (excerpt) and img on items. Never raises: a page that cannot be read just keeps its feed summary."""
-    try:
-        cache = json.loads(CACHE.read_text(encoding="utf-8"))
-    except Exception:
-        cache = {}
+    cache = load(CACHE, {})
     skip = {"voices", "pod", "rules", "poly", "quake", "launch", "hot", "bsky", "otd", "stats", "mkt", "twco", "tube", "tubezh", "hn", "skyp", "toot", "lemmy", "ptt", "ghrel", "truth"}
     todo = [i for i in sorted(items, key=lambda i: -i.get("imp", 5)) if i["src"] not in skip and i["link"] not in cache][:most]
     t0, gates, lock = time.time(), {}, threading.Lock()
@@ -160,5 +161,5 @@ def run(items, get, budget=170, most=5000):
         if c.get("p") and not i.get("img"):
             i["img"] = c["p"]
     live = {i["link"] for i in items}
-    CACHE.write_text(json.dumps({k: v for k, v in cache.items() if k in live}, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    dump(CACHE, {k: v for k, v in cache.items() if k in live})
     print(f"excerpts: {n}/{len(items)} cards, {sum(bool(i.get('img')) for i in items)} pictures, visited {len(todo)} pages in {time.time() - t0:.0f}s", file=sys.stderr)

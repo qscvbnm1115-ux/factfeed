@@ -20,10 +20,14 @@
 - **未来**：Polymarket 概率、机构展望、火箭发射日程
 - **大家在聊**：微博、知乎、抖音、B站等热榜（经 NewsNow）、Bluesky、Mastodon；**GitHub** 新热门项目；[Horizon](https://github.com/Thysrael/Horizon) 科技简报
 - **见伪**：每张卡标明 一手来源 / 媒体报道 / 匿名消息源 / 二手转述 / 未证实；一手加分、没证实的减分；同一家通讯社的转载不算第二家；Snopes、PolitiFact 查过的说法直接贴在相关新闻上
+- **社交台**：微博、抖音、B站、知乎、推特等各平台热榜放在一处，标出「多平台同时在热」和热了多久；贴上任何平台的链接可以直接看、收藏、对照新闻查真假
+- **天机资讯站**（[fatefuldawn.com](https://fatefuldawn.com/)）：每天的 AI 日报、观点、GitHub 热门、限免、金融快讯，读它给程序用的 `llms.txt`，链接到原文
+- **福利、中文科技与国际新闻**：来源清单参考了 [Resource Radar](https://github.com/ZiChuanLan/Resource-radar)（MIT）；「多平台同时在热」的想法来自 [TrendRadar](https://github.com/sansan0/TrendRadar) 和它的[另一版](https://github.com/joyce677/TrendRadar)，程序是自己写的
+- **快**：先载入约 30 KB 的 `first.json` 显示前 40 张，其余在背后载入；之后每次只下载有变动的卡片（`delta.json`）
 - 局限：这些标签由规则判断，只说明离源头多近，不保证内容为真
 - 准备好的卡片快刷完时，浏览器直接向中文维基百科要新条目，所以没有尽头
 
-文件：`scripts/fetch.py` 主流程，`scripts/sources.py` 新增来源与见伪规则，`scripts/library.py` 生成知识库 `data/library.json`（手动运行，可断点续跑）。
+文件：`scripts/fetch.py` 主流程，`scripts/sources.py` 新增来源与见伪规则，`scripts/knowledge.py` 给每日进化取新知识。`data/library.json` 是做好的固定内容。
 `scripts/enrich.py` 取长摘录与配图。长摘录存在 `data/b/`，卡片快出现时才载入。
 GitHub Actions 约每 10 分钟更新数据（定时器没动静时，由上一次更新接力启动下一次；要停就在 Actions 页停用这个 workflow） 并部署；App 打开、切回前台和每 3 分钟会取最新数据。
 
@@ -35,5 +39,11 @@ GitHub Actions 约每 10 分钟更新数据（定时器没动静时，由上一�
 3. 手机打开 `https://<你的用户名>.github.io/<仓库名>/`
    - iPhone（Safari）：分享 → 加入主屏幕
    - Android（Chrome）：菜单 → 安装应用 / 添加到主屏幕
+
+## 测试
+
+- `tests/test_rules.py`、`tests/app.test.js`：以前出过的每个错，写成「无论输入什么都必须成立」的规则，用随机资料反复试
+- `tests/prove.py`：用 z3 证明规则对所有情况成立，并给出旧规则的反例。证明的是规则的模型，程序是否照做由上面的测试检查
+- 每次推送自动跑（`.github/workflows/test.yml`）
 
 本地预览：`python3 scripts/fetch.py && python3 -m http.server`

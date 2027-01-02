@@ -7,6 +7,7 @@ import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from disk import dump, load
 
 ZH = """股市 收盘|A股 涨停|A股 资金 主力|北向资金|港股 恒指|美股 纳斯达克|英伟达 股价|特斯拉 股价|苹果 股价|日股 日经|韩股 KOSPI|印度股市|欧洲股市|财报 净利润|业绩预告|分红 派息|股票回购|大股东 减持|停牌 复牌|退市|IPO 上市|新股 申购|
 券商 研报 评级|机构 目标价|基金 净值|公募基金|私募 基金|ETF 资金流入|指数基金 定投|养老金 投资|主权财富基金|巴菲特 伯克希尔|桥水 达利欧|高盛 观点|摩根大通 预测|木头姐 方舟|对冲基金 持仓|做空 报告|内幕交易 处罚|操纵股价|证监会 处罚|庞氏骗局|
@@ -233,12 +234,9 @@ def market(get, now):
             return []
     with ThreadPoolExecutor(3) as ex:
         new = {c.get("name") or c["title"]: c for r in ex.map(run, (prices, coins, taiwan)) for c in r}
-    try:
-        old = json.loads(BOARDS_SAVED.read_text(encoding="utf-8"))
-    except Exception:
-        old = {}
+    old = load(BOARDS_SAVED, {})
     out = {k: c for k, c in old.items() if now.timestamp() - c["t"] < 20 * 3600} | new
-    BOARDS_SAVED.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    dump(BOARDS_SAVED, out)
     print(f"[market] {len(new)} fresh tables: {', '.join(new)}", file=sys.stderr)
     return list(out.values())
 
@@ -248,10 +246,7 @@ TWSE_SAVED = Path(__file__).resolve().parent.parent / "data" / "twse.json"
 
 def twse(get, now):
     """Taiwan's exchange is slow to answer from abroad: ask for each table twice, and fall back on the last good copy (prices carry their own date)."""
-    try:
-        saved = json.loads(TWSE_SAVED.read_text(encoding="utf-8"))
-    except Exception:
-        saved = {}
+    saved = load(TWSE_SAVED, {})
 
     def ask(path):
         for wait in (25, 50):
@@ -264,7 +259,7 @@ def twse(get, now):
         return path, saved.get(path) or []
     with ThreadPoolExecutor(3) as ex:
         data = dict(ex.map(ask, ("exchangeReport/STOCK_DAY_ALL", "exchangeReport/MI_INDEX", "opendata/t187ap04_L")))
-    TWSE_SAVED.write_text(json.dumps(data, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    dump(TWSE_SAVED, data)
     f = lambda x: float(str(x).replace(",", "") or 0)
     out = []
     rows = []
@@ -321,13 +316,3 @@ def trending(get, now):
     c = board("现在最多人搜的加密货币：" + "、".join(r[0].rsplit(" ", 1)[0] for r in q[:3]), q, "https://www.coingecko.com/en/highlights/trending-crypto", now, 5.8,
               note="很多人搜不代表值得买，小币种容易被人操纵。" + NOTE)
     return [{**c, "name": "最多人搜的加密货币"}]
-
-
-# encyclopedia entries: ideas, tools, crashes, frauds and people of the money world
-WIKI = """复利|货币时间价值|机会成本|现值|资本资产定价模型|有效市场假说|随机漫步假说|现代投资组合理论|风险|分散投资|夏普比率|贝塔系数|安全边际|价值投资|成长投资|技术分析|基本面分析|动量投资|道氏理论|K线|移动平均线|艾略特波浪理论|相对强弱指数|布林带|市盈率|市净率|每股盈余|股息|股息收益率|
-自由现金流|资产负债表|利润表|现金流量表|会计|审计|股票|优先股|债券|国债|垃圾债券|可转换债券|收益率曲线|信用评级|共同基金|指数基金|交易所交易基金|对冲基金|私募股权基金|风险投资|天使投资人|主权财富基金|退休金|房地产投资信托|期货|期权|布莱克-舒尔斯模型|掉期|信用违约互换|金融衍生工具|卖空|保证金|
-杠杆 (金融)|做市商|高频交易|算法交易|套利|投机|套息交易|首次公开募股|股票分割|股票回购|恶意收购|杠杆收购|并购|内线交易|市场操纵|庞氏骗局|传销|查尔斯·庞兹|伯纳德·麦道夫|安然丑闻|郁金香狂热|南海泡沫事件|密西西比公司|1929年华尔街股灾|经济大萧条|黑色星期一 (1987年)|亚洲金融危机|长期资本管理公司|互联网泡沫|次贷危机|
-2008年环球金融危机|雷曼兄弟|欧洲主权债务危机|日本资产价格泡沫|2010年闪电崩盘|GameStop轧空事件|货币|金本位|布雷顿森林体系|法定货币|通货膨胀|恶性通货膨胀|通货紧缩|滞胀|量化宽松|货币政策|财政政策|中央银行|美国联邦储备系统|国际货币基金组织|世界银行|准备金|部分准备金制度|挤兑|存款保险|利率|实际利率|
-国内生产总值|消费者物价指数|菲利普斯曲线|经济泡沫|经济周期|凯恩斯主义经济学|货币主义|奥地利经济学派|行为经济学|前景理论|损失厌恶|沉没成本|羊群效应|赌徒谬误|博弈论|比特币|以太坊|区块链|稳定币|去中心化金融|Mt. Gox|FTX|加密货币|黄金|白银|原油|石油输出国组织|1973年石油危机|外汇市场|汇率|购买力平价|大麦克指数|
-纽约证券交易所|纳斯达克|伦敦证券交易所|东京证券交易所|香港交易所|上海证券交易所|台湾证券交易所|标准普尔500指数|道琼斯工业平均指数|沃伦·巴菲特|查理·芒格|本杰明·格雷厄姆|彼得·林奇|乔治·索罗斯|约翰·博格|瑞·达利欧|詹姆斯·西蒙斯|杰西·利弗莫尔|约翰·梅纳德·凯恩斯|米尔顿·弗里德曼|亚当·斯密|国富论|资本论|
-保险|再保险|精算学|抵押贷款|信用卡|信用评分|税|避税港|洗钱|普惠金融|小额信贷|基本收入|基尼系数|财富分配|彩票|赌博|凯利公式|扑克|财务自由""".replace("\n", "").split("|")

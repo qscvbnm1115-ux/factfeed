@@ -4,10 +4,11 @@ Popular alone is not enough. YouTube videos come only from a hand-picked list of
 Bluesky posts only from known reporters, scholars and institutions; forum posts are marked as unproven.
 Reddit closed its feeds and X charges for every post, so neither is read here.
 """
-import html, json, math, re, sys, time, urllib.parse, xml.etree.ElementTree as ET
+import html, json, math, re, sys, time, xml.etree.ElementTree as ET
 from concurrent.futures import ThreadPoolExecutor
-from datetime import datetime, timezone
+from datetime import datetime
 from pathlib import Path
+from disk import dump, load
 import grown
 
 TUBES = json.loads((Path(__file__).parent / "tubes.json").read_text(encoding="utf-8"))
@@ -35,10 +36,7 @@ def youtube(get, now, each=18):
     From each channel: its two most watched videos of the last twelve days, and the best watched of its recent ones."""
     t0 = now.timestamp()
 
-    try:
-        pool = json.loads(KEPT.read_text(encoding="utf-8"))
-    except Exception:
-        pool = []
+    pool = load(KEPT, {})
     pool = pool if isinstance(pool, dict) else {"pool": pool}
     known, refused = pool.get("tubes", {}), []
 
@@ -82,7 +80,7 @@ def youtube(get, now, each=18):
         list(ex.map(one, turn))
     ids = {c[2] for c in TUBES}
     pool["tubes"] = {k: v for k, v in known.items() if k in ids}
-    KEPT.write_text(json.dumps(pool, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    dump(KEPT, pool)
     print(f"  youtube: asked {len(turn)} channels, {len(refused)} refused, {len(pool['tubes'])} of {len(ids)} known", file=sys.stderr)
     return [dict(c) for v in pool["tubes"].values() for c in v["cards"]]
 
@@ -221,6 +219,21 @@ def releases(get, now):
         return [c for c in ex.map(one, REPOS) if c]
 
 
+DAWN = {"AI 日报": "新闻", "全网观点": "观点", "GitHub 热门开源": "项目", "捡漏神器": "福利", "金融快讯": "新闻"}
+
+
+def dawn(get, now):
+    """fatefuldawn.com publishes its daily selection as plain text for programs (llms.txt): title, original link, source and a summary."""
+    out, kind = [], None
+    for l in get("https://fatefuldawn.com/llms.txt", 20).decode("utf-8", "ignore").split("\n"):
+        if l.startswith("## "):
+            kind = next((k for n, k in DAWN.items() if n in l), None)
+        m = kind and re.match(r"- \[(.+?)\]\((https?://\S+?)\)（(.+?)）[：:]\s*(.{20,})", l)
+        if m:
+            out.append(dict(src="dawn", kind=kind, title=m[1], link=m[2], points=sentences([re.sub(r"\s*(\.\.\.|……)$", "……", m[4])]) or [m[4]], pub="天机资讯站 · " + m[3], t=int(now.timestamp()), imp=5.5, note="天机资讯站（fatefuldawn.com）整理的摘要，点「看原文」读最初的出处。"))
+    return out
+
+
 FEEDS = [  # id, name, lang, topic, url, hours kept, kind
     ("ailabs", "AI 公司官方", "en", "人工智能", "https://openai.com/news/rss.xml https://deepmind.google/blog/rss.xml https://blog.google/technology/ai/rss/ https://research.google/blog/rss/ https://huggingface.co/blog/feed.xml https://blogs.nvidia.com/feed/ https://www.microsoft.com/en-us/research/feed/", 480, "新闻"),
     ("aipress", "AI 媒体", "en", "人工智能", "https://the-decoder.com/feed/ https://www.technologyreview.com/feed/ https://techcrunch.com/category/artificial-intelligence/feed/ https://www.marktechpost.com/feed/", 168, "新闻"),
@@ -230,9 +243,14 @@ FEEDS = [  # id, name, lang, topic, url, hours kept, kind
     ("arxivmix", "arXiv 论文", "en", "经济·数学·社会·脑科学", "https://export.arxiv.org/api/query?search_query=cat:econ.GN+OR+cat:q-fin.GN+OR+cat:math.HO+OR+cat:physics.soc-ph+OR+cat:q-bio.NC&sortBy=submittedDate&sortOrder=descending&max_results=40", 480, "研究"),
     ("column", "独立作者专栏", "en", "深度长文", "https://www.noahpinion.blog/feed https://www.astralcodexten.com/feed https://adamtooze.substack.com/feed https://heathercoxrichardson.substack.com/feed https://www.experimental-history.com/feed https://www.construction-physics.com/feed "
       "https://www.chinatalk.media/feed https://www.oneusefulthing.org/feed https://simonwillison.net/atom/everything/ https://marginalrevolution.com/feed https://www.platformer.news/rss/ https://www.derekthompson.org/feed https://www.slowboring.com/feed", 720, "观点"),
+    ("zhtech", "中文科技媒体", "zh", "科技与互联网", "https://www.ruanyifeng.com/blog/atom.xml https://www.ifanr.com/feed https://www.geekpark.net/rss https://www.leiphone.com/feed https://www.qbitai.com/feed https://www.tmtpost.com/rss.xml https://www.landiannews.com/feed https://www.appinn.com/feed/ https://www.iplaysoft.com/feed", 168, "新闻"),
+    ("zhworld", "中文国际新闻", "zh", "世界", "https://www.chinanews.com.cn/rss/world.xml https://www.chinanews.com.cn/rss/finance.xml https://www.chinanews.com.cn/rss/it.xml https://www.rfi.fr/cn/rss https://rss.dw.com/xml/rss-chi-all https://feeds.bbci.co.uk/zhongwen/simp/rss.xml", 72, "新闻"),
+    ("selfhost", "开源新软件", "en", "开源", "https://selfh.st/rss/ https://openalternative.co/rss.xml", 480, "新闻"),
+    ("freezh", "免费好东西", "zh", "限时免费", "https://free.com.tw/feed/ https://www.uscreditcardguide.com/zh/feed/ https://flyformiles.hk/feed/", 240, "福利"),
+    ("freeen", "限时免费", "en", "限时免费", "https://www.giveawayoftheday.com/feed/ https://isthereanydeal.com/feeds/US/giveaways.rss https://gg.deals/us/news/freebies/feed/ https://sharewareonsale.com/feed", 120, "福利"),
     ("truth", "川普贴文存档", "en", "Truth Social 原文", "https://www.trumpstruth.org/feed", 96, "社区"),
 ]
-CAPS = {"disc": 260, "column": 90, "aipress": 60, "ailabs": 70, "ghblog": 30, "arxivmix": 40, "truth": 25}
+CAPS = {"disc": 260, "column": 90, "aipress": 60, "ailabs": 70, "ghblog": 30, "arxivmix": 40, "truth": 25, "zhtech": 90, "zhworld": 90, "selfhost": 15, "freezh": 25, "freeen": 20}
 AI_ZH = "人工智能 大模型 OpenAI ChatGPT Claude Anthropic Gemini DeepSeek 通义千问 智能体 英伟达 AI芯片 具身智能 人形机器人 AI监管 AI安全 AI应用 AI编程 AI医疗 AI教育 AI视频 AI失业 算力 数据中心".split()
 AI_EN = ("OpenAI", "Anthropic Claude", "Google Gemini AI", "AI agents", "AI chips Nvidia", "AI regulation", "AI safety", "AI research breakthrough", "open source AI model", "AI jobs", "AI startup funding", "humanoid robot", "xAI Grok", "Meta AI", "AI data center", "AI coding")
 GIT = ("GitHub", "GitHub open source project", "GitHub Copilot", "open source software release", "GitHub security vulnerability", "Linux kernel")
@@ -248,7 +266,7 @@ def rss(bing):
         dict(id="disczh", name="学科动态", lang="zh", topic="各学科", kind="新闻", hours=168, cap=220, feeds=[bing(w + " 研究 发现", "zh") for w in DISC_ZH])] + grown.rss(bing)
 
 
-SOURCES = [dict(id="tube", name="YouTube", lang="en", topic="挑选过的频道"), dict(id="tubezh", name="YouTube 中文", lang="zh", topic="挑选过的频道"), dict(id="hn", name="Hacker News", lang="en", topic="程序员与创业者"), dict(id="skyp", name="Bluesky 名家", lang="en", topic="记者·学者·机构"),
+SOURCES = [dict(id="dawn", name="天机资讯站", lang="zh", topic="AI·开源·限免·金融"), dict(id="tube", name="YouTube", lang="en", topic="挑选过的频道"), dict(id="tubezh", name="YouTube 中文", lang="zh", topic="挑选过的频道"), dict(id="hn", name="Hacker News", lang="en", topic="程序员与创业者"), dict(id="skyp", name="Bluesky 名家", lang="en", topic="记者·学者·机构"),
            dict(id="toot", name="Mastodon 热帖", lang="en", topic="开放社交"), dict(id="lemmy", name="Lemmy", lang="en", topic="开放论坛"), dict(id="ptt", name="PTT", lang="zh", topic="台湾网友"), dict(id="ghrel", name="GitHub 新版本", lang="en", topic="开源更新"), dict(id="evo", name="进化日记", lang="zh", topic="这个 App 的成长")]
-ALL = (youtube, hackernews, posts, toots, lemmy, ptt, releases, grown.diary)
+ALL = (youtube, hackernews, posts, toots, lemmy, ptt, releases, dawn, grown.diary)
 UNPROVEN = {"hn", "toot", "lemmy", "ptt"}

@@ -1,0 +1,23 @@
+name: Check the rules
+
+on:
+  push:
+    branches: [main]
+    paths: ["scripts/**", "tests/**", "index.html", ".github/workflows/test.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -q pytest hypothesis z3-solver
+      - run: pytest -q tests/test_rules.py
+      - run: python tests/prove.py
+      - run: node --test tests/app.test.js

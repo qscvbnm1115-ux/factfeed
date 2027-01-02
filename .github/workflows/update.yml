@@ -45,7 +45,7 @@ jobs:
           mkdir _site
           cp index.html sw.js manifest.json *.svg *.png _site/
           mkdir _site/data
-          cp -r data/feed.json data/library.json data/t2s.txt data/version.json data/social.json data/b data/k _site/data/
+          cp -r data/feed.json data/library.json data/t2s.txt data/version.json data/first.json data/delta.json data/social.json data/b data/k _site/data/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

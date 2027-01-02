@@ -1,13 +1,11 @@
 """What the daily evolution (evolve.py) has learnt, read back by the news update: sites on trial, channels, yesterday's words, resting sources, the diary."""
-import hashlib, json, os
+import hashlib, os
 from pathlib import Path
+from disk import load
 
 STATE = Path(__file__).resolve().parent.parent / "data" / "evolve.json"
 REPO = os.environ.get("GITHUB_REPOSITORY", "qscvbnm1115-ux/factfeed")
-try:
-    S = json.loads(STATE.read_text(encoding="utf-8"))
-except Exception:       # before the first day, or a damaged file: the app simply runs without it
-    S = {}
+S = load(STATE, {})      # empty before the first day: the app simply runs without it
 ASLEEP = set(S.get("asleep", {}))
 TUBES = [(t["kind"], t["name"], t["cid"]) for t in S.get("tubes", [])]
 feed_id = lambda u: "ev" + hashlib.sha1(u.encode()).hexdigest()[:8]

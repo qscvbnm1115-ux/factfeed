@@ -4,10 +4,11 @@ rss()  -> extra SOURCES entries handled by fetch.py's normal pipeline
 apis() -> ready-made cards from JSON APIs (forecast markets, launches, earthquakes, trending topics, on this day)
 Card "kind" tells the reader what they are looking at: 新闻 观点 预测 热议 历史 知识 研究 核查 日程.
 """
-import json, random, re, sys, time, urllib.parse
+import json, random, re, sys, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from disk import load
 import deeper, local, money, social
 
 F = [  # id, name, lang, topic, url, hours kept, kind
@@ -87,7 +88,7 @@ ANGLES = "经济 政治 社会 文化 科技 犯罪 健康 环境 军事 体育 
 def sweep_words():
     """Thousands of names: every country from twelve angles, every subject, and every encyclopedia title and book the library holds."""
     try:
-        lib = [i["title"] for i in json.loads((Path(__file__).resolve().parent.parent / "data" / "library.json").read_text(encoding="utf-8"))["items"] if i["src"] == "wiki"]
+        lib = [i["title"] for i in load(Path(__file__).resolve().parent.parent / "data" / "library.json", {"items": []})["items"] if i["src"] == "wiki"]
     except Exception:
         lib = []
     places = WORLD[:WORLD.index("哲学")]
@@ -184,7 +185,7 @@ HOT = [("weibo", "微博"), ("zhihu", "知乎"), ("douyin", "抖音"), ("bilibil
        ("tieba", "百度贴吧"), ("thepaper", "澎湃新闻"), ("hupu", "虎扑"), ("baidu", "百度"), ("ifeng", "凤凰网"),
        ("wallstreetcn-hot", "华尔街见闻"), ("xueqiu-hotstock", "雪球"), ("cankaoxiaoxi", "参考消息"), ("zaobao", "联合早报"),
        ("kuaishou", "快手"), ("douban", "豆瓣"), ("bilibili-hot-video", "B站热门视频"), ("bilibili-ranking", "B站排行榜"), ("tencent-hot", "腾讯新闻"), ("36kr-renqi", "36氪"), ("v2ex", "V2EX"), ("juejin", "掘金"),
-       ("coolapk", "酷安"), ("freebuf", "FreeBuf 安全"), ("kaopu", "靠谱新闻"), ("jin10", "金十数据"), ("gelonghui", "格隆汇"), ("fastbull-news", "法布财经"), ("producthunt", "Product Hunt"), ("iqiyi-hot-ranklist", "爱奇艺")]
+       ("coolapk", "酷安"), ("freebuf", "FreeBuf 安全"), ("kaopu", "靠谱新闻"), ("jin10", "金十数据"), ("cls-hot", "财联社热门"), ("gelonghui", "格隆汇"), ("fastbull-news", "法布财经"), ("producthunt", "Product Hunt"), ("iqiyi-hot-ranklist", "爱奇艺")]
 
 
 def pic(u):

@@ -10,3 +10,7 @@ data/twse.json
 data/boards.json
 data/k_work/
 data/social.json
+data/first.json
+data/delta.json
+.hypothesis/
+.pytest_cache/

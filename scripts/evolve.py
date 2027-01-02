@@ -14,7 +14,7 @@ import collections, hashlib, html, json, re, sys, time, urllib.error, urllib.par
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-import fetch, grown, knowledge as kn, library, social
+import fetch, grown, knowledge as kn, social
 
 WAIT = grown.STATE.with_name("evolve_wait.json")      # cards not yet in Chinese
 DATA = Path(__file__).resolve().parent.parent / "data"
@@ -77,7 +77,7 @@ def encyclopedia(S, lib, each=10):
         try:
             n, cont = collections.Counter(), {}
             for _ in range(3):
-                r = library.wiki("zh.wikipedia.org", titles="|".join(dict.fromkeys(seeds)), prop="links", plnamespace=0, pllimit=500, **cont)
+                r = kn.wiki("zh.wikipedia.org", titles="|".join(dict.fromkeys(seeds)), prop="links", plnamespace=0, pllimit=500, **cont)
                 n.update(l["title"] for p in r["query"]["pages"] for l in p.get("links", []))
                 if "continue" not in r:
                     break
@@ -85,7 +85,7 @@ def encyclopedia(S, lib, each=10):
             want = [t for t, _ in n.most_common(900) if t not in titles and not re.match(r"\d+|.*(列表|年表|消歧义)|.{1}$|[A-Za-z]{1,4}$|(国际标准|ISBN|ISSN|PMID)", t)][:60]
             got = []
             for a in range(0, len(want), 20):
-                got += library.cards(library.wiki("zh.wikipedia.org", titles="|".join(want[a:a + 20]), **library.EX)["query"]["pages"], 6, 140)
+                got += kn.cards(kn.wiki("zh.wikipedia.org", titles="|".join(want[a:a + 20]), **kn.EX)["query"]["pages"], 6, 140)
             fresh = [c for c in got if c["id"] not in ids and c["title"] not in titles][:each]
         except Exception as e:
             log(f"  {sub}: {str(e)[:80]}")
@@ -145,6 +145,11 @@ def answers(S, lib, sites=12):
         time.sleep(max(3, r.get("backoff", 0)))
     S["ptr"]["site"] = at + sites
     return out
+
+
+def queue(cards, saved):
+    """Cards still to be translated, kept for the next run; never the ones already in the library."""
+    kn.dump(WAIT, [c for c in cards if c["id"] not in saved])
 
 
 def chinese(cards, seconds=900):
@@ -315,7 +320,7 @@ def judge(S, live):
         if not f["ok"] and age >= TRIAL and f["zero"] < 3:
             f["ok"] = True; kept.append(f["name"])
     for L, limit, key in ((S["feeds"], 5, "url"), (S["tubes"], 45, "cid")):
-        if L is S["tubes"]:
+        if L is S["tubes"] and tubes:      # none at all means the platform is down, not that every channel fell silent
             for t in L:
                 t["zero"] = 0 if t["name"] in tubes else t["zero"] + 1
         for f in [f for f in L if f["zero"] >= limit]:
@@ -368,7 +373,9 @@ def save_library(lib, new):
 
 def main():
     S = {"feeds": [], "tubes": [], "words": [], "dropped": {}, "silent": {}, "asleep": {}, "ptr": {}, "log": [], **kn.load(STATE, {})}
-    waiting, lib = kn.load(WAIT, []), load_library()
+    lib = load_library()
+    lib["saved"] = set(lib["ids"])
+    waiting = [c for c in kn.load(WAIT, []) if c["id"] not in lib["saved"]]      # a run may have stopped between saving them and crossing them off
     lib["ids"] |= {c["id"] for c in waiting}
     if S["log"] and S["log"][-1]["day"] == DAY and "--again" not in sys.argv:      # today's round is done: only finish what was left untranslated
         if not waiting:
@@ -380,7 +387,7 @@ def main():
             subs.update(c["sub"] for c in new); src.update(c["pub"] for c in new)
             d.update(cards=d["cards"] + len(new), total=lib["meta"]["cards"], subs=subs.most_common(), src=src.most_common())
             kn.dump(STATE, S)
-        kn.dump(WAIT, rest[-3000:])
+        queue(rest, lib["saved"] | {c["id"] for c in new})
         return log(f"finished {len(new)} cards that were waiting, {len(rest)} still are")
     before = lib["meta"]["cards"]
     live = attempt(js, LIVE, 60) or {}
@@ -392,7 +399,7 @@ def main():
     hot = attempt(words, S) or []
     ready, rest = chinese(waiting + raw)
     new = save_library(lib, ready) if ready else []
-    kn.dump(WAIT, rest[-3000:])
+    queue(rest, lib["saved"] | {c["id"] for c in new})
     by = collections.Counter(c["sub"] for c in new)
     L = live.get("items", [])
     need = [i for i in L if not re.search("[\u4e00-\u9fff]", i["title"]) or i.get("title_zh")]

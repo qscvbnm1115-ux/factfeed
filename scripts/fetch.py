@@ -63,6 +63,7 @@ SOURCES = [
 ]
 import enrich, grown
 import desk
+from disk import dump, load as read
 import sources as more  # noqa: E402  (world media, whole-web search, forecasts, trends)
 import local, voices
 SOURCES += more.rss(bing_web)
@@ -97,7 +98,9 @@ def get(url, timeout=20, form=None):
 
 
 def clean(s):
-    s = html.unescape(re.sub(r"<[^>]+>", " ", s or ""))
+    s = s or ""
+    while (n := html.unescape(re.sub(r"</?[A-Za-z!][^>]*>", " ", s))) != s:      # some feeds escape their escapes
+        s = n
     s = re.sub(r"\*\*|__|(?:^|\s)#{1,4}\s|(?:^|\s)>\s|^\s*原标题[：:]|正文内容\s", " ", s)     # markdown and page furniture
     return re.sub(r"\s+", " ", s).strip()
 
@@ -154,7 +157,7 @@ def parse_feed(raw, src):
         if "bing.com/news/apiclick" in link:
             u = urllib.parse.parse_qs(urllib.parse.urlparse(link).query).get("url")
             link = u[0] if u else link
-        if re.search(r"/video/|/videos?/|/podcasts?/|/live/", link):
+        if not re.match(r"https?://", link) or re.search(r"/video/|/videos?/|/podcasts?/|/live/", link):
             continue
         is_gnews = "news.google.com" in link
         if is_gnews:
@@ -247,6 +250,8 @@ def fetch_horizon(now):
                 try:
                     when = datetime(date.year, int(t.group(1)), int(t.group(2)), int(t.group(3)), int(t.group(4)),
                                     tzinfo=timezone(timedelta(hours=8)))
+                    if when > now + timedelta(days=1):      # the line gives no year: in January, December was last year
+                        when = when.replace(year=when.year - 1)
                 except ValueError:
                     pass
             out.append(dict(title=clean(m.group(1)), link=m.group(2), summary=clean(summary), date=when,
@@ -388,10 +393,7 @@ def translate_lines(need, budget=600):
 
 def add_translations(items, langs, prune=True):
     """Translate English cards in batches; lines already translated in earlier runs come from the cache."""
-    try:
-        cache = json.loads(CACHE.read_text(encoding="utf-8"))
-    except Exception:
-        cache = {}
+    cache = {k: v for k, v in read(CACHE, {}).items() if v}
     todo = [i for i in items if langs[i["src"]] != "zh"]
     todo.sort(key=lambda i: -(i.get("imp") or TIER.get(i["src"], 5)))
     lines = lambda i: [i["title"], *i["points"], *i.get("body", [])]
@@ -401,7 +403,7 @@ def add_translations(items, langs, prune=True):
             if l not in cache:
                 need.setdefault(langs[i["src"]], {})[l] = 1
     for lang in sorted(need, key=lambda g: g != "en"):      # one language per request, or the automatic detection mixes them up
-        cache.update(translate_lines(list(need[lang]), budget=max(0, 230 - (time.time() - t0))))
+        cache.update((k, v) for k, v in translate_lines(list(need[lang]), budget=max(0, 230 - (time.time() - t0))).items() if v)
     need = [l for g in need.values() for l in g]
     for i in todo:
         if i["title"] in cache:
@@ -412,7 +414,7 @@ def add_translations(items, langs, prune=True):
             if len(i["body_zh"]) < len(i["body"]) * 0.6:
                 del i["body_zh"], i["body"]      # not translated yet: the next run picks it up
     keep = {l for i in todo for l in lines(i)} if prune else cache.keys()
-    CACHE.write_text(json.dumps({k: v for k, v in cache.items() if k in keep}, ensure_ascii=False), encoding="utf-8")
+    dump(CACHE, {k: v for k, v in cache.items() if k in keep})
     print(f"translated {sum('title_zh' in i for i in todo)}/{len(todo)} English items "
           f"({len(need)} new lines)", file=sys.stderr)
 
@@ -523,10 +525,7 @@ POOL = OUT.parent / "pool.json"
 
 def pooled(items, now, days=5, most=5000):
     """Whole-web finds from earlier runs, so the feed keeps growing instead of only showing the latest search page."""
-    try:
-        saved = json.loads(POOL.read_text(encoding="utf-8"))
-    except Exception:
-        saved = []
+    saved = read(POOL, {})
     saved = saved if isinstance(saved, dict) else {"pool": saved}      # older runs saved only the list
     old = saved.get("pool", [])
     have, t = {i["link"] for i in items}, now.timestamp()
@@ -534,8 +533,7 @@ def pooled(items, now, days=5, most=5000):
     pool = [i for i in items if i["src"] in WEB] + keep
     pool.sort(key=lambda i: -(i.get("t") or 0))
     pool = pool[:most]
-    POOL.write_text(json.dumps(saved | {"pool": [{k: v for k, v in i.items() if k not in ("nums", "subj")} | {"nums": i["nums"], "subj": i["subj"]} for i in pool]},
-                               ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    dump(POOL, saved | {"pool": pool})
     back = {i["link"] for i in pool}
     print(f"pool: {len(pool)} whole-web items, {len(keep)} from earlier runs", file=sys.stderr)
     return [i for i in keep if i["link"] in back]
@@ -561,7 +559,7 @@ def related(items):
             i["rel"] = [items[b]["id"] for _, b in best]
 
 
-SHARDS = 48
+SHARDS = 192
 
 
 def write_feed(items, sources):
@@ -580,12 +578,64 @@ def write_feed(items, sources):
                 j["points"] = j["points"][:2]     # the long text holds the rest
         j["s"] = s
         slim.append(j)
-    now, dump = int(time.time()), lambda o: json.dumps(o, ensure_ascii=False, separators=(",", ":"))
-    (OUT.parent / "b").mkdir(parents=True, exist_ok=True)
     for n, o in enumerate(shelf):
-        (OUT.parent / "b" / f"{n}.json").write_text(dump(o), encoding="utf-8")
-    OUT.write_text(dump(dict(updated=now, sources=sources, items=slim)), encoding="utf-8")
-    (OUT.parent / "version.json").write_text(dump(dict(updated=now, app=hashlib.sha1((OUT.parent.parent / "index.html").read_bytes()).hexdigest()[:10])), encoding="utf-8")
+        dump(OUT.parent / "b" / f"{n}.json", o)
+    feed = dict(updated=int(time.time()), sources=sources, items=slim)
+    try:
+        before = json.loads(get(LIVE, 60))      # what phones hold now
+    except Exception:
+        before = dict(updated=0, items=[])
+    dump(OUT, feed)
+    dump(OUT.parent / "delta.json", delta(before, feed))
+    dump(OUT.parent / "first.json", feed | {"items": [i | {"long": shelf[i["s"]][i["id"]]} for i in front(slim)]})
+    dump(OUT.parent / "version.json", dict(updated=feed["updated"], app=hashlib.sha1((OUT.parent.parent / "index.html").read_bytes()).hexdigest()[:10]))
+
+
+LIVE = "https://{}.github.io/{}/data/feed.json".format(*grown.REPO.split("/"))
+
+
+def delta(old, new):
+    """What a phone holding the previous feed needs to have the new one: new cards, and those that changed (prices), not counting weight, heat and neighbours, which shift a little every time."""
+    body = lambda i: {k: v for k, v in i.items() if k not in ("imp", "rel", "heat", "hot")}
+    a = {i["id"]: body(i) for i in old["items"]}
+    return dict(new, **{"from": old["updated"], "gone": sorted(a.keys() - {i["id"] for i in new["items"]}), "items": [i for i in new["items"] if a.get(i["id"]) != body(i)]})
+
+
+def front(items, most=40):
+    """The first screens, small enough to arrive at once: the day's weightiest stories worth reading, two per source at most."""
+    n, out = {}, []
+    for i in sorted(items, key=lambda i: -(i.get("imp") or 0) - bool(i.get("img")) - (i.get("n", 0) > 200)):
+        if len(out) < most and n.get(i["src"], 0) < 2 and i["src"] not in ("launch", "poly") and time.time() - (i.get("t") or 0) < 2 * 86400:
+            n[i["src"]] = n.get(i["src"], 0) + 1
+            out.append(i)
+    return out
+
+
+def sound(items, now):
+    """The last gate before publishing. Whatever the sources sent, this is what the app may rely on."""
+    out, ids, links = [], set(), set()
+    for i in items:
+        for k in ("title", "title_zh", "points", "points_zh"):
+            if i.get(k):
+                i[k] = clean(i[k]) if isinstance(i[k], str) else [x for x in map(clean, i[k]) if x]
+        if len(i["title"]) > 300:
+            i["title"] = i["title"][:280] + "……"
+        if len(i.get("title_zh") or "") > 300:
+            i["title_zh"] = i["title_zh"][:160] + "……"
+        twice = i["link"] in links and i["src"] != "voices"      # a round-up of voices points at the story it is about
+        if not i["title"] or not i["points"] or i["id"] in ids or twice or not re.match("https?://", i["link"]):
+            continue
+        ids.add(i["id"])
+        if i["src"] != "voices":
+            links.add(i["link"])
+        if i.get("t") and i["src"] != "launch":
+            i["t"] = min(i["t"], now)
+        i["imp"] = max(0, min(10, i.get("imp", 5)))
+        out.append(i)
+    for i in out:
+        if "rel" in i:
+            i["rel"] = [r for r in i["rel"] if r in ids and r != i["id"]]
+    return out
 
 
 def main():
@@ -610,7 +660,8 @@ def main():
             return f, []
 
     from concurrent.futures import ThreadPoolExecutor
-    t0 = time.time()
+    t0, aside = time.time(), ThreadPoolExecutor(1)
+    apis = aside.submit(more.apis, get, now)      # meanwhile; waited for before pool.json is touched, which both use
     with ThreadPoolExecutor(12) as ex:
         fetched = dict(ex.map(load, [f for src in SOURCES if src["id"] not in grown.ASLEEP for f in src["feeds"]]))
     print(f"fetched {len(fetched)} feeds in {time.time() - t0:.0f}s", file=sys.stderr)
@@ -678,9 +729,9 @@ def main():
                 **({"pub": r["pub"]} if r.get("pub") and src["id"] in WEB else {}),
                 **({k: r[k] for k in ("score", "ai", "tags", "origin")} if "score" in r else {})))
 
+    extra = apis.result()
     items += pooled(items, now)
-
-    for c in more.apis(get, now):
+    for c in extra:
         c["id"] = c["src"] + "-" + hashlib.sha1((c["link"] + c["title"]).encode()).hexdigest()[:10]
         items.append({"nums": [], "subj": [], **c})
         status[c["src"]] = status.get(c["src"], 0) + 1
@@ -715,18 +766,19 @@ def main():
             imp = min(imp, 7.0 if i["src"] == "wh" else 7.5)  # routine releases: important, but not front-page every time
         i["imp"] = round(imp if imp <= 7 else 7 + 3 * (1 - math.exp(-(imp - 7) / 3)), 1)   # squeeze the top so 10s stay rare
 
-
-    for c in voices.run(items, now, get, parse_feed, fix_zh):
+    said = aside.submit(voices.run, list(items), now, get, parse_feed, fix_zh)      # while the article pages are read
+    enrich.run(items, get)
+    for c in said.result():
         c["id"] = "voices-" + hashlib.sha1(c["link"].encode()).hexdigest()[:10]
         items.append({"nums": [], "subj": [], "also": [], **c})
         status["voices"] = status.get("voices", 0) + 1
     sources = [dict(id=s["id"], name=s["name"], lang=s["lang"], topic=s["topic"], n=status.get(s["id"], 0)) for s in all_sources]
-    enrich.run(items, get)
     add_translations(items, {s["id"]: s["lang"] for s in all_sources})
     items = [i for i in items if i["src"] not in local.LANGS or i.get("title_zh")]
     for i in items:
         if i["src"] in local.LANGS:
             i["from_lang"] = local.LANGS[i["src"]]
+    items = sound(items, int(now.timestamp()))
     related(items)
     write_feed(items, sources)
     desk.build(items, get, lambda ls: translate_lines(ls, 60), OUT.parent / "social.json", int(now.timestamp()))
